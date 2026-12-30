@@ -22,10 +22,10 @@ Collect the least needed. Pickup addresses and travel patterns are sensitive. Be
 
 ## Before real customers
 
-- [ ] Advice on using "taxi" in the name and advertising
-- [ ] Private hire operator licence for the chosen area
+- [ ] Council's answer on "taxi" in the name on vehicles, and a trade mark check
+- [ ] Private hire operator licence from the chosen Welsh council
 - [ ] Driver licences and checks
-- [ ] Vehicle licences, including the emission rules for London
+- [ ] Vehicle licences, including the council's rules on doors, age and fuel, and which supercars it will accept
 - [ ] Commercial passenger and public liability insurance
 - [ ] VAT position and partner contracts
 - [ ] Booking records kept as the licensing authority requires

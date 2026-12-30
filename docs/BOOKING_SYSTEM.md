@@ -55,3 +55,7 @@ base + distance + time (or hourly) + stops + waiting + extras
 ## Tests that must pass
 
 Two people taking the last car at once; double webhooks; payment after a hold expires; the hour when clocks change; journeys past midnight; one passenger too many; expired insurance; a price changed mid-booking; partial refund; another customer's booking reference in the address bar.
+
+## Records the council will ask for
+
+Welsh councils set operator conditions. Swansea's, for example, ask for these before each journey starts, kept for six months: date and time, pickup, destination, customer's name, vehicle licence number, driver, and fare. So a booking cannot move to "driver on the way" until all of them are filled in, and none can be deleted. Conwy's executive conditions also ask for a written contract at least 24 hours ahead. Confirm the list with the chosen council.

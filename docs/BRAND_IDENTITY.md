@@ -27,4 +27,4 @@ Still to do after approval: redraw at small sizes, test at 16 px and on a vehicl
 
 ## Photography
 
-Black surroundings, one light source, no busy streets. Number plates removed. Only pictures we own or have licensed, and only vehicles we can supply. Until then the site uses original, unbadged drawings labelled "Example vehicle". Manufacturer names may describe a real vehicle; their logos are not used as decoration.
+Three settings: a dark studio with one light, sunlit concrete, and warm lamplight in the rain. Number plates removed. Only pictures we own or have licensed, and only vehicles we can supply. Until then the site uses computer-made pictures of unbadged cars from the owner's ChatGPT designs, labelled "Example vehicle". They must be replaced before launch. Manufacturer names may describe a real vehicle; their logos are not used as decoration.

@@ -1,5 +1,7 @@
 # Development roadmap
 
+Progress on 30 December 2026: a first version of phases 2 and 3 is built in `web/` as a preview, with a three-step preview of the request form. Still needed for phase 3: real company details, licensed photographs, confirmed service wording, and speed checks on a hosted site.
+
 Each phase ends with a working project, passing tests, a pull request and a plain-language summary. The next begins after the owner approves.
 
 | Phase | Delivers | Finished when | Needs from the owner |
@@ -16,7 +18,7 @@ Each phase ends with a working project, passing tests, a pull request and a plai
 
 Moved from the brief: basic admin screens for vehicles and bookings arrive in phase 5, not 7, because request-first booking needs staff to accept requests.
 
-The visual website could be shown publicly after phase 3 with an enquiry form. Check the name advice first, because that would count as advertising.
+The visual website could be shown publicly after phase 3 with an enquiry form. Choose the council and check the name with it first.
 
 ## Repository setup
 

@@ -1,53 +1,61 @@
 # Design system
 
-Status: proposed. The owner has also asked for homepage ideas from ChatGPT and Codex, so the direction stays open until both have been compared.
+Status: chosen by the owner on 30 December 2026: "a mix of everything, mostly D". The working website in `web/` is the reference.
 
-- Editable canvas: https://claude.ai/artifact/2PyVxhpoRnRvAS5s5pHXLb (private to the owner)
-- Screenshots: [desktop homepage](design/homepage-desktop.png), [iPhone homepage](design/homepage-iphone.png), [menu](design/menu-iphone.png), [booking step 1](design/booking-1-iphone.png), [booking step 2](design/booking-2-iphone.png), [design system](design/design-system.png)
-- Figma: https://www.figma.com/design/dnHfEgIl37ukOLNJCAvE2W (all six screens, as editable layers)
+## Where each part came from
+
+| From | What we took |
+| --- | --- |
+| **D, combined** | The overall layout and order, the car over the headline, fine lettering, ivory fleet cards, and the centred phone header with a calendar button |
+| **A, Midnight Premiere** | The black studio supercar, its roof crossing the letters, and one sweep of light over the bodywork |
+| **B, Private Arrival** | The chauffeur opening the door, moved up to second place, the ivory booking bar, and the leather interior |
+| **C, Collection** | Sunlit concrete pictures of the fleet, light lettering, and browsing by category on the fleet page |
+| **Claude's design** | Experiences as a list on ivory, labelled booking fields, saying why a car does not fit, the honest "Example vehicle" tag, the ST monogram, Manrope, and a reserve button that stays in reach on phones |
+
+Changed from D: the private jet picture is gone (it promised something we do not offer), there is much more space between sections, the brand story is written out, and cards show passengers and luggage.
+
+Screenshots of the working site: [homepage on a computer](design/homepage-desktop.png), [homepage on a phone](design/homepage-iphone.png), [fleet](design/fleet-desktop.png), [menu](design/menu-iphone.png), [choosing a car](design/booking-2-iphone.png), [checking a request](design/booking-3-iphone.png). The earlier canvas and the Figma file show the first proposal and are kept for history only.
 
 ## Colour
 
 | Token | Value | Use |
 | --- | --- | --- |
 | `obsidian` | #080808 | Page background |
-| `black` | #101010 | Cards, vehicle stages |
-| `charcoal` | #191919 | Booking panel, selected card |
+| `black` | #101010 | Chauffeur section |
+| `charcoal` | #191919 | Closing section, selected choice |
 | `graphite` | #242424 | Tracks, dividers |
-| `gold` | #C6A66B | The main action, the selected state, one thin line. Nothing else |
-| `ivory` | #F3F0E9 | Text on dark; background of one light section per page |
+| `gold` | #C6A66B | Tiny details only: the full stop, the selected state, one thin line, focus outlines |
+| `ivory` | #F3F0E9 | Text on dark, main buttons, booking bar, fleet cards, and one light section per page |
 | `grey` | #929292 | Placeholders and hints |
 
 Two supporting text tones, #C9C6BF (body on dark) and #A8A8A8 (labels), keep long text comfortable. Error and success colours will be chosen with the forms in phase 2 and never used without words.
 
 ## Type
 
-- **Bodoni Moda 400** for headlines and vehicle names, 24 px and up. Its thin strokes vanish below that, so never in forms or dashboards.
-- **Manrope 400, 500, 600** for everything else. Body 16 px, minimum 13 px. Inputs are 16 px so iPhones do not zoom in.
-- Display: 52 to 130 px on wide screens, 63 px at 390. Section headings 40 to 72 px.
+- **Red Hat Display Light (300)** for headlines and vehicle names, 20 px and up.
+- **Manrope** for everything else. Body 16 px, minimum 13 px. Inputs are 16 px so iPhones do not zoom in.
+- The opening headline fills the width: 10.7% of the screen on wide screens, 16.4% on phones. Headline and car share one measure (`--u` in `globals.css`), so the roof always meets the letters.
 - Both are free Google Fonts, served from our own site.
 
 ## Layout
 
-8 px steps. 1200 px content width, 20 px phone margins. Square corners. Hairlines instead of shadows. Touch targets 44 px or more, main buttons 52 to 56 px. Respect the iPhone safe areas.
+8 px steps. 1280 px content width, 20 px phone margins. Square corners. Hairlines instead of shadows. Touch targets 44 px or more, main buttons 52 to 56 px. Respect the iPhone safe areas.
 
 ## Components
 
-Button (main, second, text), field, journey-type tabs, booking panel, vehicle card (large, standard, selectable, unavailable with the reason), step progress, sticky action bar, navigation, full-screen phone menu, experience row, footer. 21st.dev is a source of ideas and behaviour; everything is restyled to these tokens.
+Button (main, second, text), field, journey-type tabs, booking panel, vehicle card (large, standard, selectable, unavailable with the reason), step progress, sticky action bar, navigation, full-screen phone menu, experience row, footer. Built in `web/src/components`. 21st.dev is a source of ideas and behaviour; everything is restyled to these tokens.
 
-## Homepage, desktop
+## Homepage
 
-Headline across the full width, car beneath it, booking panel within the first screen on most laptops. Then the fleet, experiences on ivory, a short brand statement, service promises, footer.
+Order: opening scene with booking bar, chauffeur and brand story, fleet, experiences on ivory, what to expect, closing request, footer.
 
-## Homepage and booking, iPhone
-
-Designed separately, not squeezed. Headline on two lines, car edge to edge, one gold button in thumb reach. The fleet swipes sideways with the next card showing. Booking is one question per screen with a fixed bottom button, and unsuitable cars say why.
-
-The desktop canvas page also reflows to phone width, but the separate iPhone frames are the intended phone design.
+- **Computer:** booking bar inside the first screen at 1440 by 900.
+- **Tablet:** the same scene, booking bar in two or three columns.
+- **Phone:** headline on two lines, car running off the right edge, two buttons in thumb reach. Booking opens as its own page with one Continue button. The fleet swipes sideways with the next card showing.
 
 ## Motion
 
-- Hero: headlights come up over about 2 seconds, once.
-- Sections: one entrance, 600 to 1100 ms, easing out. Controls: 200 ms.
-- Only opacity and transform are animated. With reduced motion on, everything is shown in place.
+- Opening scene: the car comes out of the dark over 2.2 seconds while one sweep of light crosses it, once.
+- Sections: one entrance, 900 ms. Controls: 200 ms.
+- With reduced motion on, everything is shown in place.
 - Hero video, when it exists: silent, under 3 MB on phones, with a still image first.

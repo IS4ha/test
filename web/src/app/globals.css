@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #080808;
+  --color-black: #101010;
+  --color-charcoal: #191919;
+  --color-graphite: #242424;
+  --color-gold: #c6a66b;
+  --color-ivory: #f3f0e9;
+  --color-grey: #929292;
+  /* Supporting tones for long text and labels */
+  --color-mist: #c9c6bf;
+  --color-ash: #a8a8a8;
+  --color-ink-soft: #55524b;
+  --color-error-dark: #ffb4a2;
+  --color-error-light: #9b2c12;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 75rem;
+  --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@theme inline {
+  --font-display: var(--font-red-hat-display), "Red Hat Display", system-ui, sans-serif;
+  --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-obsidian);
+    color: var(--color-ivory);
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 96px;
+  }
+  body { font-family: var(--font-sans); line-height: 1.6; overflow-x: clip; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 300; line-height: 1.08; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  a, button, input, select { -webkit-tap-highlight-color: transparent; }
+  button, select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+  .on-ivory :focus-visible { outline-color: var(--color-obsidian); }
+  dialog { max-width: none; max-height: none; }
+}
+
+@utility wrap {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+  @media (min-width: 48rem) { padding-inline: 40px; }
+}
+@utility section { padding-block: clamp(80px, 10vw, 152px); }
+@utility title { font-size: clamp(2.375rem, 4.6vw, 4.25rem); letter-spacing: -0.015em; }
+
+/* ---------- Opening scene ----------
+   Lettering and car share one measure, so the roof always meets the letters. */
+.hero { --u: 1vw; }
+.hero h1 { font-size: calc(var(--u) * 16.4); line-height: 1.02; letter-spacing: -0.02em; }
+.hero .stage { position: relative; width: 142vw; margin: 6vw 0 0 -17vw; }
+@media (min-width: 48rem) {
+  .hero { --u: min(1vw, 16px, 1.72svh); }
+  .hero h1 { font-size: calc(var(--u) * 10.7); line-height: 1; text-align: center; white-space: nowrap; }
+  .hero .stage { width: calc(var(--u) * 88); margin: calc(var(--u) * -4.1) auto 0; }
+}
+
+.sweep {
+  -webkit-mask-image: linear-gradient(105deg, transparent 38%, #000 50%, transparent 62%);
+  mask-image: linear-gradient(105deg, transparent 38%, #000 50%, transparent 62%);
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  -webkit-mask-position: 120% 0;
+  mask-position: 120% 0;
+  filter: brightness(2.6) contrast(1.1);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .hero-car { animation: lights-up 2.2s var(--ease-arrive) both; }
+  .sweep { animation: sweep 2.6s 0.7s cubic-bezier(0.45, 0, 0.2, 1) both; }
+  .hero-text { animation: rise 1s 0.15s var(--ease-arrive) both; }
+}
+@keyframes lights-up { from { opacity: 0.12; } to { opacity: 1; } }
+@keyframes sweep {
+  0% { opacity: 0; -webkit-mask-position: 120% 0; mask-position: 120% 0; }
+  20%, 75% { opacity: 1; }
+  100% { opacity: 0; -webkit-mask-position: -20% 0; mask-position: -20% 0; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Side-to-side fleet on phones */
+.rail { scrollbar-width: none; }
+.rail::-webkit-scrollbar { display: none; }
+
+/* Date and time: our own icon sits beside the field, so the browser's is
+   made invisible and stretched. A tap anywhere opens the picker. */
+input[type="date"], input[type="time"] { position: relative; min-width: 0; -webkit-appearance: none; appearance: none; min-height: 1.6em; }
+input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+input::-webkit-date-and-time-value { text-align: left; }
+.on-ivory input, .on-ivory select { color-scheme: light; }

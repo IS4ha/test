@@ -2,7 +2,19 @@
 
 Premium chauffeur booking: a marketing website, a booking engine and the dashboards behind it.
 
-**Status: phase 1, planning.** There is no application code yet. The plan and the design direction are waiting for the owner's approval.
+**Status: visual website, preview.** The public pages are built in [`web/`](web). Nothing can be booked, vehicles are examples, and company details are placeholders.
+
+To run it (Node 20.9 or later):
+
+```bash
+cd web && npm install
+npm run dev          # http://localhost:3000
+npm run lint && npm run types && npm test
+npm run build && npm run e2e
+npm run preview:page # one private file for the owner to open
+```
+
+Company name, contact details and licence text: `web/src/config/site.ts`. Vehicles and experiences: `web/src/content/`.
 
 | Read this | For |
 | --- | --- |
