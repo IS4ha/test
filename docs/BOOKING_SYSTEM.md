@@ -1,6 +1,8 @@
 # Booking system
 
-Status: the customer screens below are built as a preview in `web/src/features/booking`. Nothing is sent or stored on a server. Prices, availability and payment are still proposed.
+Status: requests, staff offers, test payments, refunds of late payments and emails are built and tested on a development computer. They switch on only when the services in [SETUP.md](SETUP.md) are connected. Instant booking, price rules, chauffeurs, customer accounts and cancelling after payment are still proposed.
+
+`expired` may still move to `confirmed` in one case: the customer paid in time or late, Stripe's message arrived after the clean-up, and the car is still free. If the car has gone, the payment is returned automatically.
 
 ## Customer steps
 

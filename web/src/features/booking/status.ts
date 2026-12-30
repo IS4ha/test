@@ -10,7 +10,9 @@ const nextStates: Record<BookingStatus, readonly BookingStatus[]> = {
   confirmed: ["assigned", "cancelled"],
   assigned: ["in_progress", "cancelled"],
   in_progress: ["completed"],
-  completed: [], declined: [], expired: [], cancelled: [],
+  completed: [], declined: [], cancelled: [],
+  // Paid in time, but Stripe's message arrived after the clean-up. Only possible if the car is still free.
+  expired: ["confirmed"],
 };
 export const canMove = (from: BookingStatus, to: BookingStatus) => nextStates[from].includes(to);
 

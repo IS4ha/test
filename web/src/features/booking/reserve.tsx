@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 import { buttonClass, ButtonLink } from "@/components/button";
 import { Icon } from "@/components/icons";
 import { fleet, seats } from "@/content/fleet";
 import { setDraft, useDraft } from "./draft";
+import type { SendResult } from "./actions";
 import { DraftField, FieldBox, focusFirstError, StopField } from "./fields";
 import { checkDetails, checkJourney, type Draft, type Errors, extrasFor, MAX_STOPS, whyNot } from "./schema";
 import { describe, Rows } from "./summary";
@@ -30,7 +31,8 @@ function furthest(d: Draft): number {
   return Object.keys(checkDetails(d)).length ? 3 : 4;
 }
 
-export function Reserve() {
+/** Without `send`, the form is a preview: the last step leads to examples and nothing leaves the browser. */
+export function Reserve({ send, test = false }: { send?: (draft: Draft, key: string) => Promise<SendResult>; test?: boolean }) {
   const draft = useDraft();
   const [wanted, setWanted] = useState(0);
   const [tried, setTried] = useState(false);
@@ -38,6 +40,10 @@ export function Reserve() {
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   const step = Math.min(wanted, furthest(draft));
+  const [sending, startSending] = useTransition();
+  const [problem, setProblem] = useState("");
+  // One key for each form, so pressing twice or trying again cannot make two bookings.
+  const key = useRef("");
 
   // The browser's own Back button moves one step back, not off the page.
   useEffect(() => {
@@ -70,9 +76,26 @@ export function Reserve() {
 
   function next(e: FormEvent) {
     e.preventDefault();
+    if (step === 4) return submit();
     setTried(true);
     if (Object.keys(all).length) focusFirstError("reserve", all);
     else if (step !== 1 || hasVehicle(draft)) go(step + 1);
+  }
+
+  function submit() {
+    if (!send || sending) return;
+    setProblem("");
+    key.current ||= crypto.randomUUID();
+    startSending(async () => {
+      try {
+        const result = await send(draft, key.current);
+        // Only a refusal comes back. Success moves to the booking's own page.
+        if (result?.message) setProblem([result.message, ...Object.values(result.errors ?? {})].join(" "));
+      } catch (e) {
+        if (isRedirect(e)) throw e;
+        setProblem("We could not reach our server, so we do not know if your request arrived. Check your connection and press Send again. It will not be sent twice.");
+      }
+    });
   }
 
   const shared = { errors, idPrefix: "reserve", onLeave };
@@ -96,12 +119,15 @@ export function Reserve() {
           {step === 1 && <VehicleStep missing={tried && !hasVehicle(draft)} />}
           {step === 2 && <ExtrasStep />}
           {step === 3 && <DetailsStep {...shared} />}
-          {step === 4 && <ReviewStep onEdit={go} />}
+          {step === 4 && <ReviewStep onEdit={go} open={Boolean(send)} test={test} />}
 
+          {step === 4 && <p role="alert" className={problem ? "mt-6 font-medium text-error-dark" : ""}>{problem}</p>}
           <div className="sticky bottom-0 z-20 -mx-5 mt-8 flex gap-3 border-t border-graphite bg-obsidian/95 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
             {step > 0 && <button type="button" onClick={() => go(step - 1)} className={buttonClass("outline", "!px-5 sm:!px-7")}>Back</button>}
             {step < 4
               ? <button type="submit" className={buttonClass("main", "grow")}>Continue</button>
+              : send
+                ? <button type="submit" disabled={sending} className={buttonClass("main", "grow disabled:opacity-60")}>{sending ? "Sending" : "Send request"}</button>
               : <ButtonLink href="/reserve/example" className="grow">See what happens next</ButtonLink>}
           </div>
         </form>
@@ -110,6 +136,9 @@ export function Reserve() {
     </div>
   );
 }
+
+/** Next.js moves to another page by throwing. That must not be mistaken for a failure. */
+const isRedirect = (e: unknown) => typeof e === "object" && e !== null && "digest" in e && String(e.digest).startsWith("NEXT_REDIRECT");
 
 type StepProps = { errors: Errors; idPrefix: string; onLeave: (field: string) => void };
 const panel = "on-ivory grid items-start bg-ivory p-3 text-obsidian sm:grid-cols-2 sm:p-5";
@@ -213,7 +242,7 @@ function ExtrasStep() {
 function DetailsStep(props: StepProps) {
   return (
     <>
-      <p className="max-w-xl text-mist">We would use these only to answer your request. You do not need an account.</p>
+      <p className="max-w-xl text-mist">We use these only to answer your request. You do not need an account.</p>
       <div className={`${panel} mt-6`}>
         <DraftField field="name" className="sm:col-span-2" {...props} />
         <DraftField field="email" {...props} />
@@ -223,7 +252,7 @@ function DetailsStep(props: StepProps) {
   );
 }
 
-function ReviewStep({ onEdit }: { onEdit: (step: number) => void }) {
+function ReviewStep({ onEdit, open, test }: { onEdit: (step: number) => void; open: boolean; test: boolean }) {
   const d = describe(useDraft());
   const groups: [string, number, [string, string][]][] = [["Journey", 0, d.journey], ["Vehicle", 1, d.vehicle], ["Extras", 2, d.arrange], ["Your details", 3, d.contact]];
   return (
@@ -239,7 +268,8 @@ function ReviewStep({ onEdit }: { onEdit: (step: number) => void }) {
       ))}
       <div className="flex gap-4 border border-gold p-5">
         <Icon name="clock" className="mt-0.5 text-gold" />
-        <p><strong className="font-semibold">Online requests are not open yet.</strong> This is a preview, so nothing has been sent, no car is held and there is nothing to pay. The next page shows examples of what you would see.</p>
+        {open ? <p>{test && <strong className="font-semibold">This is a test website, so no car will come. </strong>}Sending this is free and books nothing. We check the car and the price, then write to you. We use your details only to answer this request.</p>
+          : <p><strong className="font-semibold">Online requests are not open yet.</strong> This is a preview, so nothing has been sent, no car is held and there is nothing to pay. The next page shows examples of what you would see.</p>}
       </div>
     </>
   );

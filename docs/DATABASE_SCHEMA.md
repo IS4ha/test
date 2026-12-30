@@ -1,6 +1,15 @@
 # Database schema
 
-Status: proposed design. Migrations are written in phase 5.
+Status: the booking core is written and tested in `supabase/migrations`. The rest is still a proposal.
+
+## Built so far
+
+`user_roles` (dispatcher and admin), `settings`, `vehicles`, `bookings`, `booking_events`, `vehicle_blocks`, `payments`, `outbox` and `rate_limits`. What differs from the full design, and why:
+
+- **No one can touch a table from outside.** Row Level Security is on with no policies, and neither visitors, signed-in people nor the website's own key have any rights on tables. The website calls a short list of database functions, and every staff function checks the person's role again. The role hook and per-role policies below come with customer, driver and partner sign-in.
+- **Stops, extras and the offer live on the booking** until there are price rules and drivers. Once an offer is made its price is not edited.
+- **One payment row for each Stripe session** does the job of `stripe_events`: a repeated message finds the row and changes nothing. A refund is recorded on the same row.
+- **Not built:** `profiles`, partners, commission, drivers, documents, price rules, `audit_log`. Status changes and who made them are in `booking_events`.
 
 ## Conventions
 

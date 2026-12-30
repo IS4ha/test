@@ -54,4 +54,4 @@ On a mid-range phone over 4G: largest content within 2.5 s, layout shift under 0
 
 ## Costs to expect
 
-Vercel, Supabase, Google Maps, Resend and Stripe all charge at commercial scale. Prices were not researched; they will be put to the owner before anything is signed up for.
+See the table in [SETUP.md](SETUP.md), checked on 30 December 2026. Google Maps is not priced yet.

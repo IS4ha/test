@@ -104,11 +104,11 @@ describe("vehicle capacity", () => {
 
 describe("booking status", () => {
   it("cannot be booked without passing through payment", () => {
-    expect(bookingStatuses.filter((from) => canMove(from, "confirmed"))).toEqual(["awaiting_payment"]);
+    expect(bookingStatuses.filter((from) => canMove(from, "confirmed"))).toEqual(["awaiting_payment", "expired"]);
     expect(canMove("requested", "confirmed")).toBe(false);
   });
   it("never moves again once finished", () => {
-    for (const end of ["completed", "declined", "expired", "cancelled"] as const) {
+    for (const end of ["completed", "declined", "cancelled"] as const) {
       expect(bookingStatuses.some((to) => canMove(end, to))).toBe(false);
     }
   });
