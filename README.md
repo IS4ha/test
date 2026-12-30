@@ -12,6 +12,7 @@ npm run dev          # http://localhost:3000
 npm run lint && npm run types && npm test
 npm run build && npm run e2e
 npm run preview:page # one private file for the owner to open
+npm run preview:public # the same pages, written to docs/ for GitHub Pages
 ```
 
 Company name, contact details and licence text: `web/src/config/site.ts`. Vehicles and experiences: `web/src/content/`.

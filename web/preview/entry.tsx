@@ -35,6 +35,7 @@ function App() {
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [path]);
   return (
     <>
+      <p role="note" className="preview-note">Preview only. Not taking bookings yet.</p>
       <Header />
       <main id="main" tabIndex={-1} className="outline-none"><PageFade><Page /></PageFade></main>
       <Footer />
