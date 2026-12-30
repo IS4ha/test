@@ -1,3 +1,12 @@
+# SuperTaxi
+
+@AGENTS.md
+
+The shared rules are in `AGENTS.md`, imported above. Change rules there, not here. Below is only what is specific to Claude.
+
+- Reference designs: the canvas and screenshots listed in `docs/DESIGN_SYSTEM.md`. Figma becomes the design authority once the owner approves a design there.
+- Codex reviews pull requests on GitHub. It cannot run inside a project cloud thread, so do not wait for its slash commands there.
+
 # Website tools
 
 Run `npm install` once after cloning; `node_modules` is not committed.
