@@ -27,14 +27,12 @@ export function writeEmail(kind: string, b: CustomerBooking, refund: number | nu
       return { to: "customer", subject: `You are booked, ${ref}`, button: "See your booking",
         lines: [`Your payment of ${money(b.deposit_pence!)} has arrived and the car is yours.`, "We will send your chauffeur's name before the journey."] };
     case "chauffeur_assigned":
-      if (b.status !== "assigned") return null;
       return { to: "customer", subject: `Your chauffeur, ${ref}`, button: "See your booking",
         lines: [`${b.driver_name} will be your chauffeur, driving the ${b.vehicle_name}${b.registration ? `, registration ${b.registration}` : ""}.`] };
     case "cancelled_by_staff":
       return { to: "customer", subject: `Your booking ${ref} is cancelled`,
         lines: ["We have cancelled this journey, so no car will come.", ...(refund ? [`We are sending ${money(refund)} back to your card.`] : []), ...(b.cancel_message ? [b.cancel_message] : [])] };
     case "driver_job":
-      if (b.status !== "assigned") return null;
       return { to: "driver", subject: `New journey ${ref}, ${ukTime(b.pickup_at)}`, button: "See your journeys", lines: ["The office has given you a journey. The customer's details are on your page."] };
     case "driver_removed":
       return { to: "driver", subject: `Journey ${ref} is no longer yours`, button: "See your journeys", lines: ["The journey was cancelled or given to someone else. You do not need to do anything."] };
@@ -102,10 +100,10 @@ export const sendLink = async (to: string, subject: string, lines: string[], lab
 export async function sendWaitingEmails(): Promise<void> {
   const { email: settings, siteUrl, linkSecret } = config();
   if (!settings || !siteUrl || !linkSecret) return; // They wait in the queue until email is connected.
-  for (const { id, kind, booking: b, refund_pence: refund, driver } of await db.claimEmails(10)) {
+  for (const { id, kind, booking: b, refund_pence: refund, still_true, driver } of await db.claimEmails(10)) {
     let problem: string | null;
     try {
-      const email = writeEmail(kind, b, refund);
+      const email = still_true ? writeEmail(kind, b, refund) : null;
       const to = email && { customer: b.email, staff: settings.staff, driver: driver?.email }[email.to];
       const link = email && { customer: `${siteUrl}/booking/open/${makeToken(b.id, b.link_until, linkSecret)}`, staff: `${siteUrl}/staff/bookings/${b.id}`, driver: `${siteUrl}/driver` }[email.to];
       problem = email && to && link ? await post(id, to, email.subject, render(email.lines, journeyRows(b), email.button ? { label: email.button, link } : undefined)) : null;

@@ -347,6 +347,15 @@ describe("chauffeurs", () => {
     const kinds = (await sql`select kind from public.outbox where booking_id = ${id}`).map((e) => e.kind.split(":").slice(0, 2).join(":"));
     expect(kinds).toEqual(expect.arrayContaining([`driver_job:${a}`, `driver_removed:${a}`, `driver_job:${b}`]));
   });
+  it("are not sent news that stopped being true while the email waited", async () => {
+    const [a, b] = [await chauffeur(), await chauffeur()];
+    const id = await booked();
+    for (const d of [a, b, a]) await assign(id, d);
+    await sql`update public.outbox set sent_at = now() where booking_id <> ${id}`;
+    const emails = await one<{ kind: string; still_true: boolean }[]>(sql`select public.claim_emails(50)`);
+    const facts = emails.filter((e) => /driver|chauffeur/.test(e.kind)).map((e) => `${e.kind.split(":")[0]} ${e.kind.split(":")[1] === a ? "a" : "b"} ${e.still_true}`);
+    expect([...new Set(facts)].sort()).toEqual(["chauffeur_assigned a true", "chauffeur_assigned b false", "driver_job a true", "driver_job b false", "driver_removed a false", "driver_removed b true"]);
+  });
   it("see and move only their own journeys, without price or email", async () => {
     const [a, b] = [await chauffeur(), await chauffeur()];
     const [userA, userB] = [await login("driver", a), await login("driver", b)];
@@ -411,6 +420,16 @@ describe("chauffeurs", () => {
       const emails = await one<{ kind: string; refund_pence: number | null }[]>(sql`select public.claim_emails(50)`);
       const amount = (kind: string) => emails.find((e) => e.kind.startsWith(kind))?.refund_pence;
       expect([amount("refunded:"), amount("cancelled_by_staff:"), amount("confirmed")]).toEqual([10000, 4000, null]);
+    });
+    it("does not say money was returned if the refund then failed", async () => {
+      const id = await booked();
+      const twice = await pay(id);
+      await sql`select public.record_refund(${twice.payment_id}, 're_2', 'succeeded')`;
+      await sql`select public.record_refund(${twice.payment_id}, 're_2', 'failed')`;
+      await sql`update public.outbox set sent_at = now() where booking_id <> ${id}`;
+      const emails = await one<{ kind: string; still_true: boolean }[]>(sql`select public.claim_emails(50)`);
+      expect(emails.find((e) => e.kind.startsWith("refunded:"))?.still_true).toBe(false);
+      expect(emails.find((e) => e.kind.startsWith("staff_refund_failed:"))?.still_true).toBe(true);
     });
     it("can give nothing back, and an unpaid offer can be withdrawn", async () => {
       const id = await booked();

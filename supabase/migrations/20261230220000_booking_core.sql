@@ -928,6 +928,13 @@ language sql security definer set search_path = '' as $$
   )
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'booking', public.customer_booking(booking_id),
     'refund_pence', (select refund_pence from public.payments where id::text = split_part(kind, ':', 2)), -- this refund, not the booking's total
+    -- Things can change while an email waits: a refund can fail and a journey can go to someone else.
+    'still_true', case split_part(kind, ':', 1)
+      when 'refunded' then exists (select 1 from public.payments where id::text = split_part(kind, ':', 2) and status = 'refunded')
+      when 'driver_job' then exists (select 1 from public.bookings b where b.id = booking_id and b.status = 'assigned' and b.driver_id::text = split_part(kind, ':', 2))
+      when 'chauffeur_assigned' then exists (select 1 from public.bookings b where b.id = booking_id and b.status = 'assigned' and b.driver_id::text = split_part(kind, ':', 2))
+      when 'driver_removed' then not exists (select 1 from public.bookings b where b.id = booking_id and b.status <> 'cancelled' and b.driver_id::text = split_part(kind, ':', 2))
+      else true end,
     'driver', (select jsonb_build_object('name', name, 'email', email) from public.drivers where kind like 'driver\_%' and id::text = split_part(kind, ':', 2)))), '[]') from claimed;
 $$;
 

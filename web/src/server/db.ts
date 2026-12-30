@@ -126,6 +126,6 @@ export const db = {
   refundsToMake: async () => z.array(z.object({ payment_id: z.string(), payment_intent: z.string(), refund_pence: z.number() })).parse(await call("refunds_to_make", {})),
 
   expireOffers: async () => z.number().parse(await call("expire_offers", {})),
-  claimEmails: async (limit: number) => z.array(z.object({ id: z.string(), kind: z.string(), booking: customerBooking, refund_pence: z.number().nullable(), driver: z.object({ name: z.string(), email: z.string() }).nullable() })).parse(await call("claim_emails", { p_limit: limit })),
+  claimEmails: async (limit: number) => z.array(z.object({ id: z.string(), kind: z.string(), booking: customerBooking, still_true: z.boolean(), refund_pence: z.number().nullable(), driver: z.object({ name: z.string(), email: z.string() }).nullable() })).parse(await call("claim_emails", { p_limit: limit })),
   finishEmail: async (id: string, error: string | null) => void (await call("finish_email", { p_email: id, p_error: error })),
 };
