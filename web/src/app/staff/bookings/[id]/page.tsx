@@ -11,7 +11,7 @@ import { field, statusNames } from "@/features/staff/styles";
 import { db } from "@/server/db";
 import { requireStaff } from "@/server/staff";
 
-const paymentNames = { paid: "Paid", refund_due: "Must be returned. Check Stripe", refunded: "Returned to the customer" };
+const paymentNames = { paid: "Paid", refund_due: "Being returned by Stripe", refunded: "Returned to the customer", refund_failed: "REFUND FAILED. Return it in Stripe" };
 
 export default async function StaffBookingPage({ params }: PageProps<"/staff/bookings/[id]">) {
   const staff = await requireStaff();

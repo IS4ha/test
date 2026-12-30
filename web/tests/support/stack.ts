@@ -68,10 +68,10 @@ const refunds: string[] = [];
 const sessions = new Map<string, URLSearchParams>();
 
 /** Sends the message Stripe would send, signed the way Stripe signs. */
-async function tellSite(id: string, change: Record<string, unknown> = {}, sign = keys.webhook) {
-  const form = sessions.get(id)!;
+async function tellSite(id: string, change: Record<string, unknown> = {}, sign = keys.webhook, type = "checkout.session.completed") {
+  const form = sessions.get(id) ?? new URLSearchParams();
   const body = JSON.stringify({
-    id: `evt_${randomUUID()}`, object: "event", type: "checkout.session.completed", livemode: false,
+    id: `evt_${randomUUID()}`, object: "event", type, livemode: false,
     data: { object: { id, object: "checkout.session", payment_status: "paid", payment_intent: `pi_${id}`, currency: form.get("line_items[0][price_data][currency]"),
       amount_total: Number(form.get("line_items[0][price_data][unit_amount]")), metadata: { booking_id: form.get("metadata[booking_id]") }, ...change } },
   });
@@ -105,7 +105,8 @@ createServer(async (req, res) => {
   if (at.pathname === "/v1/refunds") {
     const intent = new URLSearchParams(body.toString()).get("payment_intent")!;
     refunds.push(intent);
-    return json({ id: `re_${intent}`, object: "refund", status: "succeeded" });
+    // Card refunds can wait at Stripe. The tests decide how each one ends.
+    return json({ id: `re_${intent}`, object: "refund", status: "pending" });
   }
   if (at.pathname === "/emails") { emails.push({ ...JSON.parse(body.toString()), key: req.headers["idempotency-key"] }); return json({ id: randomUUID() }); }
   const [, , id, action] = at.pathname.split("/");
@@ -117,7 +118,7 @@ createServer(async (req, res) => {
     return res.end();
   }
   if (at.pathname === "/test/state") return json({ emails, refunds });
-  if (at.pathname === "/test/tell") { const i = JSON.parse(body.toString()); return json({ status: await tellSite(i.id, i.change, i.sign) }); }
+  if (at.pathname === "/test/tell") { const i = JSON.parse(body.toString()); return json({ status: await tellSite(i.id, i.change, i.sign, i.type) }); }
   if (at.pathname === "/test/sql") return json(await sql.unsafe(body.toString()));
   json({}, 404);
 }).listen(ports.services);

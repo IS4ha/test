@@ -113,10 +113,11 @@ create table public.payments (
   payment_intent text not null,
   amount_pence integer not null check (amount_pence > 0),
   currency text not null,
-  status text not null check (status in ('paid', 'refund_due', 'refunded')),
-  refund_id text,
+  status text not null check (status in ('paid', 'refund_due', 'refunded', 'refund_failed')),
+  refund_id text, -- set while still refund_due when Stripe has accepted the refund but not finished it
   created_at timestamptz not null default now(),
-  check ((status = 'refunded') = (refund_id is not null))
+  check (status not in ('refunded', 'refund_failed') or refund_id is not null),
+  check (status <> 'paid' or refund_id is null)
 );
 create index payments_by_booking on public.payments (booking_id);
 create unique index one_paid_deposit on public.payments (booking_id) where status = 'paid';
@@ -250,6 +251,15 @@ begin
   ) journeys;
 end $$;
 
+-- Example, draft and retired vehicles can never carry a customer. Locks the row, so the answer holds until the end.
+create function public.can_be_booked(p_vehicle uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v public.vehicles;
+begin
+  select * into v from public.vehicles where id = p_vehicle for update;
+  return v.id is not null and v.status = 'published' and not v.is_demo;
+end $$;
+
 create function public.hit_rate_limit(p_key text, p_max integer, p_seconds integer) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare v_hits integer;
@@ -312,7 +322,7 @@ language sql stable security definer set search_path = '' as $$
     'passengers', b.passengers, 'luggage', b.luggage, 'vehicle_choice', b.vehicle_choice,
     'vehicle_name', v.name, 'vehicle_category', v.category,
     'total_pence', b.total_pence, 'deposit_pence', b.deposit_pence, 'offer_expires_at', b.offer_expires_at,
-    'payment_returned', exists (select 1 from public.payments p where p.booking_id = b.id and p.status in ('refund_due', 'refunded')),
+    'payment_returned', exists (select 1 from public.payments p where p.booking_id = b.id and p.status <> 'paid'),
     'staff_message', b.staff_message, 'email', b.email, 'name', b.name,
     'link_until', coalesce(b.return_at, b.pickup_at) + interval '30 days')
   from public.bookings b left join public.vehicles v on v.id = b.vehicle_id where b.id = p_booking;
@@ -339,7 +349,7 @@ declare b public.bookings;
 begin
   if p_page_minutes not between 30 and 60 then raise exception 'Payment pages stay open for 30 to 60 minutes'; end if;
   select * into b from public.bookings where id = p_booking for update;
-  if b.id is null or b.status <> 'awaiting_payment' or b.offer_expires_at <= now() then
+  if b.id is null or b.status <> 'awaiting_payment' or b.offer_expires_at <= now() or not public.can_be_booked(b.vehicle_id) then
     return jsonb_build_object('ok', false);
   end if;
   update public.vehicle_blocks set held_until = greatest(held_until, now() + make_interval(mins => p_page_minutes + 10))
@@ -361,7 +371,8 @@ begin
 
   select * into v_pay from public.payments where checkout_session = p_session;
   if v_pay.id is null then
-    if b.status in ('awaiting_payment', 'expired') and p_amount = b.deposit_pence and p_currency = b.currency then
+    if b.status in ('awaiting_payment', 'expired') and p_amount = b.deposit_pence and p_currency = b.currency
+      and public.can_be_booked(b.vehicle_id) then
       begin
         perform public.place_blocks(b, 'booking', null);
         insert into public.payments (booking_id, checkout_session, payment_intent, amount_pence, currency, status)
@@ -375,19 +386,30 @@ begin
     if not v_ok then
       insert into public.payments (booking_id, checkout_session, payment_intent, amount_pence, currency, status)
         values (b.id, p_session, p_intent, p_amount, p_currency, 'refund_due') returning * into v_pay;
-      perform public.queue_email(b.id, 'staff_refund_due');
+      perform public.queue_email(b.id, 'staff_refund_due:' || v_pay.id);
     end if;
   end if;
-  return jsonb_build_object('payment_id', v_pay.id, 'status', v_pay.status, 'payment_intent', v_pay.payment_intent);
+  return jsonb_build_object('payment_id', v_pay.id, 'status', v_pay.status, 'payment_intent', v_pay.payment_intent, 'refund_id', v_pay.refund_id);
 end $$;
 
-create function public.record_refund(p_payment uuid, p_refund text) returns void
+-- What Stripe last said about a refund. The customer is told only once it has gone through.
+-- A refund can fail even after it succeeded, so a failure always wins and staff are told.
+create function public.record_refund(p_payment uuid, p_refund text, p_outcome text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_booking uuid;
+declare p public.payments;
 begin
-  update public.payments set status = 'refunded', refund_id = p_refund
-    where id = p_payment and status = 'refund_due' returning booking_id into v_booking;
-  if v_booking is not null then perform public.queue_email(v_booking, 'refunded'); end if;
+  if p_outcome not in ('pending', 'succeeded', 'failed') then raise exception 'Unknown refund outcome'; end if;
+  select * into p from public.payments where id = p_payment for update;
+  if p.id is null or p.status in ('paid', 'refund_failed') or (p.refund_id is not null and p.refund_id <> p_refund) then return; end if;
+  if p_outcome = 'failed' then
+    update public.payments set status = 'refund_failed', refund_id = p_refund where id = p.id;
+    perform public.queue_email(p.booking_id, 'staff_refund_failed:' || p.id);
+  elsif p.status = 'refund_due' and p_outcome = 'succeeded' then
+    update public.payments set status = 'refunded', refund_id = p_refund where id = p.id;
+    perform public.queue_email(p.booking_id, 'refunded:' || p.id);
+  elsif p.status = 'refund_due' then
+    update public.payments set refund_id = p_refund where id = p.id;
+  end if;
 end $$;
 
 -- ---------------------------------------------------------------- staff
@@ -431,6 +453,8 @@ begin
   if v.id is null or v.status <> 'published' or v.is_demo then return 'vehicle_not_bookable'; end if;
   if v.passengers < b.passengers or v.cases < b.luggage then return 'does_not_fit'; end if;
   if (b.return_at is null) <> (p_return_busy_until is null) then return 'bad_times'; end if;
+  -- An hourly hire keeps the car for every hour the customer was offered.
+  if p_busy_until < b.pickup_at + make_interval(hours => coalesce(b.hours, 0)) then return 'bad_times'; end if;
   if p_busy_until <= b.pickup_at or p_busy_until > b.pickup_at + interval '3 days' or p_busy_until > b.return_at
     or p_return_busy_until <= b.return_at or p_return_busy_until > b.return_at + interval '3 days' then return 'bad_times'; end if;
   v_until := least(now() + make_interval(hours => p_offer_hours), b.pickup_at - interval '1 hour');
@@ -473,6 +497,12 @@ begin
     values (p_vehicle->>'name', p_vehicle->>'category', (p_vehicle->>'passengers')::int, (p_vehicle->>'cases')::int,
       nullif(p_vehicle->>'licence_number', ''), p_vehicle->>'status', (p_vehicle->>'is_demo')::boolean);
   else
+    perform 1 from public.vehicles where id = v_id for update;
+    -- A car someone is paying for, or has booked, cannot quietly become an example or be withdrawn.
+    if ((p_vehicle->>'is_demo')::boolean or p_vehicle->>'status' <> 'published') and exists (
+      select 1 from public.bookings b where b.vehicle_id = v_id and (b.status in ('confirmed', 'assigned', 'in_progress')
+        or (b.status = 'awaiting_payment' and exists (select 1 from public.vehicle_blocks k where k.booking_id = b.id and k.held_until > now()))))
+    then return 'in_use'; end if;
     update public.vehicles set name = p_vehicle->>'name', category = p_vehicle->>'category', passengers = (p_vehicle->>'passengers')::int,
       cases = (p_vehicle->>'cases')::int, licence_number = nullif(p_vehicle->>'licence_number', ''), status = p_vehicle->>'status',
       is_demo = (p_vehicle->>'is_demo')::boolean, updated_at = now() where id = v_id;
@@ -525,7 +555,7 @@ grant usage on schema public to service_role;
 grant execute on function
   public.hit_rate_limit(text, integer, integer), public.submit_request(jsonb), public.customer_booking(uuid),
   public.customer_cancel(uuid), public.start_payment(uuid, integer),
-  public.record_payment(uuid, text, text, integer, text), public.record_refund(uuid, text),
+  public.record_payment(uuid, text, text, integer, text), public.record_refund(uuid, text, text),
   public.staff_role_of(uuid), public.staff_bookings(uuid), public.staff_booking(uuid, uuid),
   public.staff_offer(uuid, uuid, uuid, integer, integer, timestamptz, timestamptz, integer, text),
   public.staff_decline(uuid, uuid, text), public.staff_vehicles(uuid), public.staff_save_vehicle(uuid, jsonb),

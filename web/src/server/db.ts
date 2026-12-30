@@ -17,6 +17,7 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
 
 const moment = z.string().transform((s) => new Date(s));
 const status = z.enum(bookingStatuses);
+const paymentStatus = z.enum(["paid", "refund_due", "refunded", "refund_failed"]);
 
 const customerBooking = z.object({
   id: z.string(), reference: z.string(), status, can_pay: z.boolean(),
@@ -36,7 +37,7 @@ const staffBooking = customerBooking.omit({ can_pay: true, vehicle_category: tru
   phone: z.string(), notes: z.string(), extras: z.array(z.string()), created_at: moment,
   busy_until: moment.nullable(), return_busy_until: moment.nullable(),
   events: z.array(z.object({ to: status, at: moment, by_staff: z.boolean() })),
-  payments: z.array(z.object({ status: z.enum(["paid", "refund_due", "refunded"]), amount_pence: z.number(), at: moment })),
+  payments: z.array(z.object({ status: paymentStatus, amount_pence: z.number(), at: moment })),
 });
 const vehicle = z.object({
   id: z.string(), name: z.string(), category: z.string(), passengers: z.number(), cases: z.number(),
@@ -56,9 +57,10 @@ export const db = {
       z.object({ ok: z.literal(true), amount_pence: z.number(), currency: z.string(), reference: z.string(), email: z.string(), full: z.boolean() }),
     ]).parse(await call("start_payment", { p_booking: id, p_page_minutes: minutes })),
   recordPayment: async (p: { booking: string; session: string; intent: string; amount: number; currency: string }) =>
-    z.object({ payment_id: z.string(), status: z.enum(["paid", "refund_due", "refunded"]), payment_intent: z.string() })
+    z.object({ payment_id: z.string(), status: paymentStatus, payment_intent: z.string(), refund_id: z.string().nullable() })
       .parse(await call("record_payment", { p_booking: p.booking, p_session: p.session, p_intent: p.intent, p_amount: p.amount, p_currency: p.currency })),
-  recordRefund: async (payment: string, refund: string) => void (await call("record_refund", { p_payment: payment, p_refund: refund })),
+  recordRefund: async (payment: string, refund: string, outcome: "pending" | "succeeded" | "failed") =>
+    void (await call("record_refund", { p_payment: payment, p_refund: refund, p_outcome: outcome })),
 
   staffRole: async (user: string) => z.enum(["dispatcher", "admin"]).nullable().parse(await call("staff_role_of", { p_actor: user })),
   staffBookings: async (user: string) => z.array(staffRow).parse(await call("staff_bookings", { p_actor: user })),
@@ -70,7 +72,7 @@ export const db = {
     })),
   decline: async (user: string, id: string, message: string) => z.enum(["declined", "already_answered"]).parse(await call("staff_decline", { p_actor: user, p_booking: id, p_message: message })),
   vehicles: async (user: string) => z.array(vehicle).parse(await call("staff_vehicles", { p_actor: user })),
-  saveVehicle: async (user: string, v: Record<string, unknown>) => z.enum(["saved", "admin_only", "not_found"]).parse(await call("staff_save_vehicle", { p_actor: user, p_vehicle: v })),
+  saveVehicle: async (user: string, v: Record<string, unknown>) => z.enum(["saved", "admin_only", "not_found", "in_use"]).parse(await call("staff_save_vehicle", { p_actor: user, p_vehicle: v })),
 
   expireOffers: async () => z.number().parse(await call("expire_offers", {})),
   claimEmails: async (limit: number) => z.array(z.object({ id: z.string(), kind: z.string(), booking: customerBooking })).parse(await call("claim_emails", { p_limit: limit })),

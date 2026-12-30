@@ -54,7 +54,7 @@ const answers: Record<string, string> = {
   already_answered: "Someone has already answered this request, or the customer cancelled it. Refresh the page.",
   vehicle_not_bookable: "That car cannot be booked. It is an example, or it is not published.",
   does_not_fit: "That car is too small for this group and their cases.",
-  bad_times: "Check when the car is free again. It must be after pickup, and before any return journey starts.",
+  bad_times: "Check when the car is free again. It must be after pickup, cover every hour of an hourly hire, and be before any return journey starts.",
   too_soon: "There is not enough time left for the customer to pay before pickup.",
   vehicle_busy: "That car already has a journey or an offer at that time, including the gap kept between journeys.",
 };
@@ -84,6 +84,8 @@ export async function saveVehicle(_: FormState, form: FormData): Promise<FormSta
   if (staff.role !== "admin") return { problem: "Only an administrator can change cars." };
   const v = vehicleSchema.safeParse(Object.fromEntries(form));
   if (!v.success) return { problem: v.error.issues.map((i) => i.message).join(". ") };
-  if ((await db.saveVehicle(staff.id, v.data)) !== "saved") return { problem: "This car could not be saved." };
+  const result = await db.saveVehicle(staff.id, v.data);
+  if (result === "in_use") return { problem: "This car has a booking or an open offer, so it must stay published and cannot become an example." };
+  if (result !== "saved") return { problem: "This car could not be saved." };
   redirect("/staff/vehicles?saved=1");
 }

@@ -11,7 +11,7 @@ type Email = { to: "customer" | "staff"; subject: string; lines: string[]; butto
 export function writeEmail(kind: string, b: CustomerBooking): Email | null {
   const ref = b.reference;
   const own = b.staff_message ? [b.staff_message] : [];
-  switch (kind) {
+  switch (kind.split(":")[0]) { // Payment emails carry the payment's id after a colon.
     case "request_received":
       return { to: "customer", subject: `We have your request ${ref}`, button: "See your request",
         lines: ["Thank you. A person will check the car, the driver and the price, then write to you.", "Nothing is booked yet and you have paid nothing."] };
@@ -38,7 +38,10 @@ export function writeEmail(kind: string, b: CustomerBooking): Email | null {
       return { to: "staff", subject: `New request ${ref}`, button: "Answer it", lines: ["A new journey request is waiting for an answer."] };
     case "staff_refund_due":
       return { to: "staff", subject: `Payment being returned, ${ref}`, button: "Open the booking",
-        lines: ["A payment arrived that could not be used: the car had gone, the booking had ended, or it was paid twice.", "The website returns it automatically. Check in Stripe that the refund went through."] };
+        lines: ["A payment arrived that could not be used: the car had gone, the booking had ended, or it was paid twice.", "The website returns it automatically. You will get another email if the refund fails."] };
+    case "staff_refund_failed":
+      return { to: "staff", subject: `Refund failed, ${ref}: please act`, button: "Open the booking",
+        lines: ["Stripe could not return a payment, so this customer is still owed money.", "Open Stripe, find the payment and arrange to return it another way."] };
     default:
       return null;
   }

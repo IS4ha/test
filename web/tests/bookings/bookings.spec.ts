@@ -7,7 +7,7 @@ const services = `http://localhost:${ports.services}`;
 const year = new Date().getUTCFullYear() + 1;
 const state = async () => await (await fetch(`${services}/test/state`)).json() as { emails: { to: string[]; subject: string; text: string; key: string }[]; refunds: string[] };
 const sql = async (text: string) => await (await fetch(`${services}/test/sql`, { method: "POST", body: text })).json() as Record<string, string>[];
-const tell = async (id: string, change = {}, sign?: string) => (await (await fetch(`${services}/test/tell`, { method: "POST", body: JSON.stringify({ id, change, sign }) })).json() as { status: number }).status;
+const tell = async (id: string, change = {}, sign?: string, type?: string) => (await (await fetch(`${services}/test/tell`, { method: "POST", body: JSON.stringify({ id, change, sign, type }) })).json() as { status: number }).status;
 const emailsTo = async (who: string) => (await state()).emails.filter((e) => e.to.includes(who));
 
 /** The six numbers an authenticator app would show. */
@@ -186,6 +186,15 @@ test("two people cannot get the same car, and a late payment goes back", async (
   await expect(a.page.getByRole("heading", { level: 1 })).toHaveText("Your payment came too late");
   await expect(a.page.getByText("being sent back to your card")).toBeVisible();
   expect((await state()).refunds).toHaveLength(1);
+  // The customer hears "returned" only when Stripe has finished, and staff hear if it fails after all.
+  const [owed] = await sql(`select id, refund_id, status from public.payments where booking_id = '${a.id}'`);
+  expect(owed!.status).toBe("refund_due");
+  const refund = { id: owed!.refund_id, object: "refund", metadata: { payment_id: owed!.id } };
+  expect((await emailsTo("two@example.com")).some((e) => e.subject.includes("returned"))).toBe(false);
+  expect(await tell("x", { ...refund, status: "succeeded" }, undefined, "refund.updated")).toBe(200);
+  await expect.poll(async () => (await emailsTo("two@example.com")).some((e) => e.subject.includes("returned"))).toBe(true);
+  expect(await tell("x", { ...refund, status: "failed" }, undefined, "refund.failed")).toBe(200);
+  await expect.poll(async () => (await emailsTo("staff@example.com")).some((e) => e.subject.includes("Refund failed"))).toBe(true);
   await b.page.reload();
   await b.page.getByRole("button", { name: /Pay deposit/ }).click();
   await b.page.getByRole("link", { name: "Pay" }).click();

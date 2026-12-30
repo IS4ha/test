@@ -129,6 +129,12 @@ describe("an offer", () => {
     expect(await offer(await request({ pickup_at: at(20).toISOString() }), { until: at(22) })).toBe("offered");
     expect(await offer(await request({ pickup_at: at(31).toISOString() }), { until: at(33) })).toBe("vehicle_busy");
   });
+  it("holds an hourly hire for every hour offered", async () => {
+    const id = await request({ journey_type: "hourly", hours: 12, destination: null });
+    expect(await offer(id, { until: at(11) })).toBe("bad_times");
+    expect(await offer(id, { until: at(22) })).toBe("offered");
+    expect(await offer(await request({ pickup_at: at(14).toISOString() }), { until: at(16) })).toBe("vehicle_busy");
+  });
   it("joins two close journeys into one stay", async () => {
     expect(await offer(await request({ return_at: at(13).toISOString() }), { back: at(15) })).toBe("offered");
   });
@@ -191,8 +197,32 @@ describe("payment", () => {
     const p = await pay(id);
     expect(p.status).toBe("refund_due");
     expect(await status(id)).not.toBe("confirmed");
-    await sql`select public.record_refund(${p.payment_id}, 're_test')`;
-    expect(await one(sql`select status from public.payments where id = ${p.payment_id}`)).toBe("refunded");
+    const refund = async (outcome: string) => {
+      await sql`select public.record_refund(${p.payment_id}, 're_test', ${outcome})`;
+      return one(sql`select status from public.payments where id = ${p.payment_id}`);
+    };
+    expect(await refund("pending")).toBe("refund_due");
+    expect(await sql`select 1 from public.outbox where booking_id = ${id} and kind like 'refunded:%'`).toHaveLength(0);
+    expect(await refund("succeeded")).toBe("refunded");
+    expect(await refund("pending")).toBe("refunded"); // an old message arriving late
+    expect(await refund("failed")).toBe("refund_failed");
+    expect(await refund("succeeded")).toBe("refund_failed");
+    expect(await sql`select 1 from public.outbox where booking_id = ${id} and kind like 'staff_refund_failed:%'`).toHaveLength(1);
+  });
+  it.each(["is_demo = true", "status = 'retired'"])("is refunded if the car now has %s", async (change) => {
+    const id = await offered();
+    await sql.unsafe(`update public.vehicles set ${change} where id = '${car}'`);
+    expect(await one(sql`select public.start_payment(${id}, 31)`)).toEqual({ ok: false });
+    expect((await pay(id)).status).toBe("refund_due");
+    expect(await status(id)).toBe("awaiting_payment");
+  });
+  it("keeps a car with an open offer from becoming an example", async () => {
+    const id = await offered();
+    const save = (is_demo: boolean) => one(sql`select public.staff_save_vehicle(${admin}, ${sql.json({ id: car, name: "Same car", category: "luxury-suvs", passengers: 4, cases: 4, status: "published", is_demo })})`);
+    expect(await save(true)).toBe("in_use");
+    expect(await save(false)).toBe("saved");
+    await sql`select public.customer_cancel(${id})`;
+    expect(await save(true)).toBe("saved");
   });
   it("after cancelling is refunded", async () => {
     const id = await offered();

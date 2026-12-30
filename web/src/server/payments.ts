@@ -37,6 +37,10 @@ export async function paymentPage(bookingId: string): Promise<string | null> {
   return session.url;
 }
 
+/** Anything Stripe has not finished counts as pending. A later message settles it. */
+const outcome = (refund: Stripe.Refund) =>
+  refund.status === "succeeded" ? "succeeded" : refund.status === "failed" || refund.status === "canceled" ? "failed" : "pending";
+
 /**
  * Handles a message from Stripe. Nothing in it is believed until the signature
  * matches. Throwing makes Stripe send it again later, which is safe: the
@@ -52,6 +56,13 @@ export async function receiveStripeEvent(body: string, signature: string): Promi
     return "refused";
   }
   if (event.livemode !== stripe.live) return "ignored";
+  if (event.type === "refund.updated" || event.type === "refund.failed") {
+    const refund = event.data.object;
+    const payment = refund.metadata?.payment_id;
+    if (!payment) return "ignored"; // Made by hand in Stripe
+    await db.recordRefund(payment, refund.id, outcome(refund));
+    return "done";
+  }
   if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") return "ignored";
   const session = event.data.object;
   const booking = session.metadata?.booking_id;
@@ -59,10 +70,12 @@ export async function receiveStripeEvent(body: string, signature: string): Promi
   if (!booking || session.payment_status !== "paid" || !intent || session.amount_total === null || !session.currency) return "ignored";
 
   const payment = await db.recordPayment({ booking, session: session.id, intent, amount: session.amount_total, currency: session.currency });
-  if (payment.status === "refund_due") {
-    const refund = await stripe.api.refunds.create({ payment_intent: payment.payment_intent }, { idempotencyKey: `refund-${payment.payment_id}` });
-    if (refund.status === "failed" || refund.status === "canceled") throw new Error("Stripe could not refund a payment");
-    await db.recordRefund(payment.payment_id, refund.id);
+  if (payment.status === "refund_due" && !payment.refund_id) {
+    const refund = await stripe.api.refunds.create(
+      { payment_intent: payment.payment_intent, metadata: { payment_id: payment.payment_id } },
+      { idempotencyKey: `refund-${payment.payment_id}` },
+    );
+    await db.recordRefund(payment.payment_id, refund.id, outcome(refund));
   }
   return "done";
 }
