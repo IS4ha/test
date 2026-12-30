@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Reveal } from "@/components/reveal";
 import { ClosingCall, PageIntro, Promises, Story } from "@/components/sections";
 import { site } from "@/config/site";
 
@@ -20,8 +21,8 @@ export default function AboutPage() {
         <div className="wrap">
           <h2 id="how" className="title">How it works</h2>
           <ol className="mt-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map(([t, d]) => (
-              <li key={t} className="border-t border-obsidian pt-5"><h3 className="text-[1.75rem]">{t}</h3><p className="mt-3 text-ink-soft">{d}</p></li>
+            {steps.map(([t, d], i) => (
+              <Reveal as="li" order={i} key={t} className="border-t border-obsidian pt-5"><h3 className="text-[1.75rem]">{t}</h3><p className="mt-3 text-ink-soft">{d}</p></Reveal>
             ))}
           </ol>
         </div>

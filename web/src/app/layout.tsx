@@ -3,6 +3,7 @@ import { Manrope, Red_Hat_Display } from "next/font/google";
 import type { ReactNode } from "react";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { PageFade } from "@/components/page-fade";
 import { StickyReserve } from "@/components/sticky-reserve";
 import { site } from "@/config/site";
 import "./globals.css";
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <noscript><style>{"[data-reveal]{opacity:1!important;transform:none!important}"}</style></noscript>
         <a href="#main" className="fixed top-2 left-2 z-50 -translate-y-24 bg-ivory px-4 py-3 text-obsidian focus:translate-y-0">Skip to content</a>
         <Header />
-        <main id="main" tabIndex={-1} className="outline-none">{children}</main>
+        <main id="main" tabIndex={-1} className="outline-none"><PageFade>{children}</PageFade></main>
         <Footer />
         <StickyReserve />
       </body>

@@ -25,7 +25,7 @@ export function FieldBox({ id, label, icon, error, action, className = "", child
         </div>
         {action}
       </div>
-      {error && <p id={`${id}-error`} className="px-4 pt-1.5 pb-2 text-sm font-medium text-error-light">{error}</p>}
+      {error && <p id={`${id}-error`} className="added px-4 pt-1.5 pb-2 text-sm font-medium text-error-light">{error}</p>}
     </div>
   );
 }
@@ -89,7 +89,7 @@ export function StopField({ index, errors, idPrefix, onLeave }: { index: number;
   const id = `${idPrefix}-stops.${index}`;
   const error = errors[`stops.${index}`];
   return (
-    <FieldBox id={id} label={`Stop ${index + 1}`} icon="pin" error={error} className="sm:col-span-2"
+    <FieldBox id={id} label={`Stop ${index + 1}`} icon="pin" error={error} className="added sm:col-span-2"
       action={
         <button type="button" aria-label={`Remove stop ${index + 1}`} onClick={() => setDraft({ stops: stops.filter((_, i) => i !== index) })}
           className="-mr-2 inline-flex size-11 items-center justify-center"><Icon name="close" size={18} /></button>

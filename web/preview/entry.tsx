@@ -13,6 +13,7 @@ import Terms from "@/app/terms/page";
 import { ExperienceView } from "@/components/experience-view";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { PageFade } from "@/components/page-fade";
 import { StickyReserve } from "@/components/sticky-reserve";
 import { VehicleView } from "@/components/vehicle-view";
 import { Reserve } from "@/features/booking/reserve";
@@ -35,7 +36,7 @@ function App() {
   return (
     <>
       <Header />
-      <main id="main" tabIndex={-1} className="outline-none"><Page key={path} /></main>
+      <main id="main" tabIndex={-1} className="outline-none"><PageFade><Page /></PageFade></main>
       <Footer />
       <StickyReserve />
     </>

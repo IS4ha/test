@@ -34,7 +34,8 @@ function furthest(d: Draft): number {
 /** Without `send`, the form is a preview: the last step leads to examples and nothing leaves the browser. */
 export function Reserve({ send, test = false }: { send?: (draft: Draft, key: string) => Promise<SendResult>; test?: boolean }) {
   const draft = useDraft();
-  const [wanted, setWanted] = useState(0);
+  const [{ wanted, move }, setPlace] = useState({ wanted: 0, move: "" });
+  const setWanted = (to: number) => setPlace((p) => ({ wanted: to, move: to < p.wanted ? "step-back" : "step-next" }));
   const [tried, setTried] = useState(false);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const heading = useRef<HTMLHeadingElement>(null);
@@ -106,20 +107,22 @@ export function Reserve({ send, test = false }: { send?: (draft: Draft, key: str
         <ol className="flex gap-2" aria-label="Progress">
           {steps.map((s, i) => (
             <li key={s.name} aria-current={i === step ? "step" : undefined} className="flex-1">
-              <span className={`block h-0.5 transition-colors duration-500 ${i <= step ? "bg-gold" : "bg-graphite"}`} />
+              <span className="block h-0.5 bg-graphite"><span className={`block h-full origin-left bg-gold transition-transform duration-500 ease-arrive ${i <= step ? "" : "scale-x-0"}`} /></span>
               <span className={`mt-3 block text-sm max-sm:sr-only ${i === step ? "text-ivory" : "text-ash"}`}>{s.name}</span>
             </li>
           ))}
         </ol>
         <p className="mt-4 text-sm text-ash sm:hidden" aria-hidden>Step {step + 1} of {steps.length}</p>
-        <h1 ref={heading} tabIndex={-1} className="title mt-6 outline-none sm:mt-10">{steps[step]!.title}</h1>
+        <h1 ref={heading} tabIndex={-1} className="title mt-6 outline-none sm:mt-10"><span key={step} className={`block ${move}`}>{steps[step]!.title}</span></h1>
 
         <form onSubmit={next} noValidate className="mt-8" aria-label={steps[step]!.name}>
+          <div key={step} className={move}>
           {step === 0 && <JourneyStep {...shared} />}
           {step === 1 && <VehicleStep missing={tried && !hasVehicle(draft)} />}
           {step === 2 && <ExtrasStep />}
           {step === 3 && <DetailsStep {...shared} />}
           {step === 4 && <ReviewStep onEdit={go} open={Boolean(send)} test={test} />}
+          </div>
 
           {step === 4 && <p role="alert" className={problem ? "mt-6 font-medium text-error-dark" : ""}>{problem}</p>}
           <div className="sticky bottom-0 z-20 -mx-5 mt-8 flex gap-3 border-t border-graphite bg-obsidian/95 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
@@ -159,14 +162,14 @@ function JourneyStep(props: StepProps) {
       )}
       <DraftField field="date" {...props} />
       <DraftField field="time" {...props} />
-      {hourly && <DraftField field="hours" className="sm:col-span-2" {...props} />}
-      {journeyType === "airport" && <DraftField field="flight" className="sm:col-span-2" {...props} />}
+      {hourly && <DraftField field="hours" className="added sm:col-span-2" {...props} />}
+      {journeyType === "airport" && <DraftField field="flight" className="added sm:col-span-2" {...props} />}
       <DraftField field="passengers" {...props} />
       <DraftField field="luggage" {...props} />
       {!hourly && (
         <Tick label="I need a return journey" checked={returnTrip === "yes"} onChange={(on) => setDraft({ returnTrip: on ? "yes" : "no" })} className="sm:col-span-2" />
       )}
-      {!hourly && returnTrip === "yes" && <><DraftField field="returnDate" {...props} /><DraftField field="returnTime" {...props} /></>}
+      {!hourly && returnTrip === "yes" && <><DraftField field="returnDate" className="added" {...props} /><DraftField field="returnTime" className="added" {...props} /></>}
     </div>
   );
 }
@@ -175,7 +178,7 @@ function Tick({ label, checked, onChange, className = "" }: { label: string; che
   return (
     <label className={`flex min-h-14 cursor-pointer items-center gap-4 px-4 py-2 font-medium has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-obsidian ${className}`}>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
-      <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center border border-obsidian text-transparent peer-checked:bg-obsidian peer-checked:text-ivory"><Icon name="check" size={16} /></span>
+      <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center border border-obsidian text-transparent transition-colors duration-200 peer-checked:bg-obsidian peer-checked:text-ivory"><Icon name="check" size={16} /></span>
       {label}
     </label>
   );
@@ -200,7 +203,7 @@ function VehicleStep({ missing }: { missing: boolean }) {
             <label key={v.slug} className={`grid items-center sm:grid-cols-[1.1fr_1fr] ${reason ? "relative border border-graphite" : card}`}>
               <input type="radio" name="vehicle" value={v.slug} disabled={Boolean(reason)} checked={draft.vehicle === v.slug && !reason} onChange={() => setDraft({ vehicle: v.slug })} className="peer sr-only" />
               <Image src={v.image} alt="" sizes="(min-width: 640px) 420px, 100vw" className={`aspect-[11/5] w-full object-cover object-[50%_70%] sm:aspect-[16/9] ${reason ? "opacity-35 grayscale" : ""}`} />
-              <span aria-hidden className="absolute top-3 right-3 inline-flex size-8 items-center justify-center bg-gold text-obsidian opacity-0 transition-opacity duration-200 peer-checked:opacity-100"><Icon name="check" size={18} /></span>
+              <span aria-hidden className="absolute top-3 right-3 inline-flex size-8 items-center justify-center bg-gold text-obsidian scale-50 opacity-0 transition-[opacity,scale] duration-300 ease-arrive peer-checked:scale-100 peer-checked:opacity-100"><Icon name="check" size={18} /></span>
               <span className="p-5 sm:p-7">
                 <span className="block font-display text-2xl font-light">{v.category}</span>
                 <span className={`mt-2 block ${reason ? "text-ivory" : "text-mist"}`}>{reason ?? `${seats(v.passengers)}, ${v.luggage}`}</span>
@@ -212,7 +215,7 @@ function VehicleStep({ missing }: { missing: boolean }) {
         <label className={`${card} flex min-h-16 items-center px-5 py-4 sm:px-7`}>
           <input type="radio" name="vehicle" value="advise" checked={draft.vehicle === "advise"} onChange={() => setDraft({ vehicle: "advise" })} className="peer sr-only" />
           <span>{noneFit ? "Suggest more than one car for my group" : "I am not sure. Suggest something for me"}</span>
-          <span aria-hidden className="ml-auto inline-flex size-8 shrink-0 items-center justify-center bg-gold text-obsidian opacity-0 peer-checked:opacity-100"><Icon name="check" size={18} /></span>
+          <span aria-hidden className="ml-auto inline-flex size-8 shrink-0 items-center justify-center bg-gold text-obsidian scale-50 opacity-0 transition-[opacity,scale] duration-300 ease-arrive peer-checked:scale-100 peer-checked:opacity-100"><Icon name="check" size={18} /></span>
         </label>
       </div>
     </fieldset>
@@ -283,7 +286,7 @@ function Aside({ draft, step }: { draft: Draft; step: number }) {
     <aside aria-label="How it works" className="border-t border-graphite pt-8 lg:sticky lg:top-28 lg:border-0 lg:pt-0">
       {step < 4 && (
         <div className="hidden bg-black lg:mb-8 lg:block">
-          {car && <Image src={car.image} alt="" sizes="384px" className="aspect-[11/5] w-full object-cover object-[50%_70%]" />}
+          {car && <Image key={car.slug} src={car.image} alt="" sizes="384px" className="page-in aspect-[11/5] w-full object-cover object-[50%_70%]" />}
           <div className="p-6"><h2 className="text-2xl">Your request so far</h2><Rows rows={rows} className="mt-3 text-[0.9375rem]" /></div>
         </div>
       )}

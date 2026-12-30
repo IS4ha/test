@@ -41,8 +41,8 @@ export function StatusExamples() {
 
       <div role="tabpanel" id="example-screen" aria-labelledby={`tab-${status}`} className="on-ivory mt-6 bg-ivory text-obsidian">
         <p className="bg-gold px-6 py-2 text-sm font-semibold sm:px-10">Example screen. This is not a real booking.</p>
-        <div className="grid lg:grid-cols-[1.4fr_1fr]">
-          <div className="p-6 sm:p-10">
+        <div key={status} className="grid lg:grid-cols-[1.4fr_1fr]">
+          <div className="added p-6 sm:p-10">
             <h2 className="text-[clamp(2rem,4vw,3.25rem)]">{view.title}</h2>
             <p className="mt-4 max-w-lg text-lg text-ink-soft">{view.text}</p>
             <Progress done={view.done} stopped={stopped} label="Progress of this example" />

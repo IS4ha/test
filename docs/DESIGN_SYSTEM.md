@@ -75,8 +75,12 @@ Five steps: journey, vehicle, extras, details, review. Then the status screens i
 
 ## Motion
 
-- Opening scene: the car comes out of the dark over 2.2 seconds while one sweep of light crosses it, once.
+- Opening scene: the car comes out of the dark over 2.2 seconds while one sweep of light crosses it, once. The headline rises word by word, then the gold full stop, then the words and buttons.
 - Scrolling: the headline moves behind the car and large pictures drift. This uses the browser's own scroll timeline, so browsers without it show a still page.
-- Sections: one entrance, 900 ms. Controls: 200 ms.
+- Sections: one entrance, 900 ms. Items in a row follow one another by 90 ms. Pictures ease back into place.
+- Between pages: a 400 ms fade. The phone menu fades both ways, and its links follow one another.
+- Booking steps: onwards slides in from the right, back from the left, 450 ms. The gold progress line fills. New questions and explanations rise into place, and ticks draw in order.
+- Controls: 200 ms, and buttons give slightly when pressed. Lines under links and tabs draw from the left.
+- Nothing loops. Only position, size and transparency move, so phones stay smooth. The first page never waits for a script to appear.
 - With reduced motion on, everything is shown in place.
 - Hero video, when it exists: silent, under 3 MB on phones, with a still image first.

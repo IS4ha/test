@@ -208,6 +208,7 @@ test("reduced motion shows the opening scene at once", async ({ browser }) => {
   await page.goto("/");
   await expect(page.locator(".hero-car")).toHaveCSS("animation-name", "none");
   await expect(page.locator(".hero-car")).toHaveCSS("opacity", "1");
+  for (const el of await page.locator(".hero .enter, .word > span").all()) await expect(el).toHaveCSS("animation-name", "none");
 });
 
 test("example vehicles are labelled and search engines are kept away", async ({ page }) => {

@@ -15,9 +15,9 @@ import { VehicleCard } from "./vehicle-card";
 export function Story({ link = true }: { link?: boolean }) {
   return (
     <section className="relative bg-black" aria-labelledby="story">
-      <div className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58%]">
-        <Image src={chauffeur} alt="A chauffeur in a dark suit holds open the rear door of a black saloon on a wet evening, warm light inside"
-          sizes="(min-width: 1024px) 58vw, 100vw" className="aspect-square h-full w-full object-cover object-[60%_20%] sm:aspect-[4/3] lg:aspect-auto" />
+      <div className="overflow-hidden lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58%]">
+        <Reveal settle className="h-full"><Image src={chauffeur} alt="A chauffeur in a dark suit holds open the rear door of a black saloon on a wet evening, warm light inside"
+          sizes="(min-width: 1024px) 58vw, 100vw" className="aspect-square h-full w-full object-cover object-[60%_20%] sm:aspect-[4/3] lg:aspect-auto" /></Reveal>
         <div className="absolute inset-0 hidden bg-linear-to-r from-black via-black/40 via-25% to-transparent to-55% lg:block" />
       </div>
       <div className="wrap section relative lg:flex lg:min-h-[46rem] lg:items-center">
@@ -43,12 +43,12 @@ export function FleetSection() {
         <h2 id="fleet-title" className="title">Our Fleet</h2>
         <TextLink href="/fleet">Compare the vehicles</TextLink>
       </Reveal>
-      <Reveal className="mx-auto max-w-[1360px]">
+      <div className="mx-auto max-w-[1360px]">
         <ul tabIndex={0} aria-label="Vehicle categories"
           className="rail mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 scroll-px-5 md:px-10 md:scroll-px-10 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible">
-          {fleet.map((v) => <li key={v.slug} className="w-[86%] max-w-[26rem] shrink-0 snap-start lg:w-auto lg:max-w-none"><VehicleCard vehicle={v} /></li>)}
+          {fleet.map((v, i) => <Reveal as="li" order={i} key={v.slug} className="w-[86%] max-w-[26rem] shrink-0 snap-start lg:w-auto lg:max-w-none"><VehicleCard vehicle={v} /></Reveal>)}
         </ul>
-      </Reveal>
+      </div>
     </section>
   );
 }
@@ -109,16 +109,16 @@ export function ExperienceList() {
   return (
     <ul className="border-t border-obsidian/20">
       {experiences.map((e) => (
-        <li key={e.slug} className="border-b border-obsidian/20">
+        <Reveal as="li" key={e.slug} className="border-b border-obsidian/20">
           <Link href={`/experiences/${e.slug}`} className="group flex items-center gap-5 py-5 sm:gap-8">
-            <Image src={e.image} alt="" sizes="160px" style={{ objectPosition: e.focus }} className="aspect-[3/4] w-20 shrink-0 object-cover sm:aspect-[4/3] sm:w-40" />
+            <Image src={e.image} alt="" sizes="160px" style={{ objectPosition: e.focus }} className="aspect-[3/4] w-20 shrink-0 object-cover transition-opacity duration-300 group-hover:opacity-85 sm:aspect-[4/3] sm:w-40" />
             <span className="grow">
               <span className="block font-display text-2xl font-light lg:text-[1.75rem]">{e.title}</span>
               <span className="mt-1 block text-ink-soft">{e.summary}</span>
             </span>
             <Icon name="arrow" className="transition-transform duration-200 group-hover:translate-x-1.5" />
           </Link>
-        </li>
+        </Reveal>
       ))}
     </ul>
   );
@@ -171,8 +171,8 @@ export function ClosingCall({ title = "Where shall we take you?" }: { title?: st
 export function PageIntro({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="wrap pt-36 pb-12 md:pt-48 md:pb-16">
-      <h1 className="text-[clamp(2.75rem,7vw,6rem)] tracking-tight">{title}</h1>
-      {children && <div className="mt-6 max-w-2xl text-lg text-mist md:text-xl">{children}</div>}
+      <h1 className="enter text-[clamp(2.75rem,7vw,6rem)] tracking-tight">{title}</h1>
+      {children && <div style={{ "--i": 2 } as React.CSSProperties} className="enter mt-6 max-w-2xl text-lg text-mist md:text-xl">{children}</div>}
     </div>
   );
 }

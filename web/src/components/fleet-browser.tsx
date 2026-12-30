@@ -27,18 +27,18 @@ export function FleetBrowser() {
         {fleet.map((v, i) => (
           <button key={v.slug} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`tab-${v.slug}`} aria-controls={`panel-${v.slug}`}
             aria-selected={i === index} tabIndex={i === index ? 0 : -1} onClick={() => setIndex(i)}
-            className="-mb-px min-h-14 border-b-2 border-transparent text-[0.9375rem] text-mist transition-colors duration-200 hover:text-ivory aria-selected:border-gold aria-selected:text-ivory sm:text-xl">
+            className="draw-line -mb-px min-h-14 text-[0.9375rem] text-mist transition-colors duration-200 [--line:2px] hover:text-ivory aria-selected:text-ivory sm:text-xl">
             {v.category}
           </button>
         ))}
       </div>
       {fleet.map((v, i) => (
         <div key={v.slug} role="tabpanel" id={`panel-${v.slug}`} aria-labelledby={`tab-${v.slug}`} hidden={i !== index}>
-          <div className="relative mx-auto max-w-[1760px]">
-            <Image src={v.image} alt={v.alt} sizes="100vw" loading={i === 0 ? "eager" : "lazy"} className="aspect-[11/5] w-full object-cover object-[50%_72%] md:aspect-[21/9]" />
+          <div className="relative mx-auto max-w-[1760px] overflow-hidden">
+            <Image src={v.image} alt={v.alt} sizes="100vw" loading={i === 0 ? "eager" : "lazy"} className="settle aspect-[11/5] w-full object-cover object-[50%_72%] md:aspect-[21/9]" />
             {v.isDemo && <ExampleTag />}
           </div>
-          <div className="wrap grid gap-8 py-12 md:py-16 lg:grid-cols-[1.2fr_1fr] lg:gap-20">
+          <div className="enter wrap grid gap-8 py-12 md:py-16 lg:grid-cols-[1.2fr_1fr] lg:gap-20">
             <div>
               <h2 className="title">{v.category}</h2>
               <p className="mt-4 max-w-xl text-lg text-mist">{v.summary}</p>

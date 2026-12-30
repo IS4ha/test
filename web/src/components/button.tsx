@@ -8,7 +8,7 @@ const styles = {
 } as const;
 
 export function buttonClass(style: keyof typeof styles = "main", className = "") {
-  return `inline-flex min-h-14 items-center justify-center gap-3 px-7 text-center text-[0.9375rem] font-semibold tracking-wide transition-colors duration-200 ${styles[style]} ${className}`;
+  return `inline-flex min-h-14 items-center justify-center gap-3 px-7 text-center text-[0.9375rem] font-semibold tracking-wide transition-[color,background-color,border-color,scale] duration-200 motion-safe:active:scale-[0.98] ${styles[style]} ${className}`;
 }
 
 export function ButtonLink({ href, style, className, children }: {

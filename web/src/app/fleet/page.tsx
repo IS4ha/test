@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FleetBrowser } from "@/components/fleet-browser";
+import { Reveal } from "@/components/reveal";
 import { ClosingCall, PageIntro } from "@/components/sections";
 import { fleet, seats } from "@/content/fleet";
 
@@ -14,13 +15,13 @@ export default function FleetPage() {
         <div className="wrap">
           <h2 id="compare" className="title">Which one suits you?</h2>
           <div className="mt-10 grid gap-10 md:grid-cols-3">
-            {fleet.map((v) => (
-              <dl key={v.slug} className="border-t border-obsidian pt-5">
+            {fleet.map((v, i) => (
+              <Reveal as="dl" order={i} key={v.slug} className="border-t border-obsidian pt-5">
                 <dt className="font-display text-2xl font-light">{v.category}</dt>
                 <dd className="mt-3">{seats(v.passengers)}</dd>
                 <dd>{v.luggage}</dd>
                 <dd className="mt-3 text-ink-soft">Good for {v.suits.join(", ").toLowerCase()}</dd>
-              </dl>
+              </Reveal>
             ))}
           </div>
           <p className="mt-10 text-sm text-ink-soft">Example vehicles. Passenger and luggage figures are typical for the category and will be replaced by those of each confirmed car.</p>

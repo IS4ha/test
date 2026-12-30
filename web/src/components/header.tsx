@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { nav, site } from "@/config/site";
 import { buttonClass } from "./button";
 import { Icon } from "./icons";
@@ -46,7 +46,7 @@ export function Header() {
             {nav.map((item) => (
               <li key={item.href}>
                 <Link href={item.href} aria-current={isActive(path, item.href) ? "page" : undefined}
-                  className="inline-flex min-h-11 items-center border-b border-transparent text-[0.9375rem] transition-colors duration-200 hover:border-ivory/50 aria-[current=page]:border-gold">
+                  className="draw-line inline-flex min-h-11 items-center text-[0.9375rem]">
                   {item.label}
                 </Link>
               </li>
@@ -63,7 +63,7 @@ export function Header() {
       </div>
 
       <dialog ref={menu} aria-label="Menu"
-        className="m-0 h-dvh w-full bg-obsidian text-ivory open:flex open:flex-col backdrop:bg-obsidian">
+        className="menu m-0 h-dvh w-full bg-obsidian text-ivory open:flex open:flex-col backdrop:bg-transparent">
         <div className="wrap flex h-16 shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] box-content">
           <button type="button" className={`${square} -ml-2.5`} aria-label="Close menu" onClick={close}>
             <Icon name="close" size={24} />
@@ -73,8 +73,8 @@ export function Header() {
         </div>
         <nav aria-label="Menu" className="wrap grow overflow-y-auto pt-4">
           <ul>
-            {[...nav, { label: "Log in", href: "/login" }].map((item) => (
-              <li key={item.href} className="border-b border-graphite">
+            {[...nav, { label: "Log in", href: "/login" }].map((item, i) => (
+              <li key={item.href} style={{ "--i": i } as CSSProperties} className="border-b border-graphite">
                 <Link href={item.href} onClick={close} aria-current={isActive(path, item.href) ? "page" : undefined}
                   className="group flex min-h-[4.25rem] items-center font-display text-[1.75rem] font-light">
                   <span className="border-b-2 border-transparent group-aria-[current=page]:border-gold">{item.label}</span>
