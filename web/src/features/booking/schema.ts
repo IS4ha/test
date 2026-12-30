@@ -102,21 +102,25 @@ export const journeySchema = z
       say("flight", "Use a flight number like BA123, or leave this empty");
     }
 
-    const checkMoment = (dateField: string, timeField: string, date: string, time: string, after: string, early: string) => {
-      if (date < after.slice(0, 10)) return say(dateField, early);
-      if (`${date}T${time}` <= after) return say(timeField, early.replace("date", "time"));
-      if (!londonToUtc(date, time)) say(timeField, "The clocks go forward in that hour. Choose another time");
+    // Compare exact moments, not clock readings: one hour happens twice when the clocks go back.
+    const checkMoment = (dateField: string, timeField: string, date: string, time: string, after: Date, early: string) => {
+      const moment = londonToUtc(date, time);
+      if (!moment) return say(timeField, "The clocks go forward in that hour. Choose another time");
+      if (moment > after) return;
+      if (date < londonNow(after).slice(0, 10)) say(dateField, early);
+      else say(timeField, early.replace("date", "time"));
     };
     if (isRealDate(v.date) && isTime(v.time)) {
-      checkMoment("date", "time", v.date, v.time, londonNow(), "Choose a date later than now");
+      checkMoment("date", "time", v.date, v.time, new Date(), "Choose a date later than now");
     } else if (isRealDate(v.date) && v.date < londonNow().slice(0, 10)) {
       say("date", "Choose a date later than now");
     }
     if (!hourly && v.returnTrip === "yes") {
       if (!isRealDate(v.returnDate)) say("returnDate", "Choose a return date");
       if (!isTime(v.returnTime)) say("returnTime", "Choose a return time");
-      if (isRealDate(v.returnDate) && isTime(v.returnTime) && isRealDate(v.date) && isTime(v.time)) {
-        checkMoment("returnDate", "returnTime", v.returnDate, v.returnTime, `${v.date}T${v.time}`, "Choose a date after the first journey");
+      const outward = isRealDate(v.date) && isTime(v.time) ? londonToUtc(v.date, v.time) : null;
+      if (outward && isRealDate(v.returnDate) && isTime(v.returnTime)) {
+        checkMoment("returnDate", "returnTime", v.returnDate, v.returnTime, outward, "Choose a date after the first journey");
       }
     }
   });

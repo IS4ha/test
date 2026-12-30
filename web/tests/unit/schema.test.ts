@@ -43,6 +43,13 @@ describe("journey step", () => {
     expect(errorsFor({ date: "2028-02-30" }).date).toBeTruthy();
     expect(errorsFor({ date: "2028-03-26", time: "01:30" }).time).toMatch(/clocks/);
   });
+  it("refuses a time that has passed when the clocks go back and the hour repeats", () => {
+    vi.setSystemTime(new Date("2027-10-31T01:10:00Z")); // 01:10 for the second time
+    expect(errorsFor({ date: "2027-10-31", time: "01:45" }).time).toMatch(/later/);
+    expect(errorsFor({ date: "2027-10-31", time: "02:00" })).toEqual({});
+    vi.setSystemTime(new Date("2027-10-31T00:10:00Z")); // 01:10 for the first time
+    expect(errorsFor({ date: "2027-10-31", time: "01:45" })).toEqual({});
+  });
   it("refuses odd numbers and unknown journey types", () => {
     for (const passengers of ["", "0", "-1", "1.5", "9", "abc"]) expect(errorsFor({ passengers }).passengers).toBeTruthy();
     expect(errorsFor({ luggage: "9" }).luggage).toBeTruthy();
