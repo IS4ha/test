@@ -130,6 +130,7 @@ export async function moveJourney(id: string, to: "in_progress" | "completed", _
   const worker = await requireWorker();
   const result = await db.moveJourney(worker.id, uuid.parse(id), z.enum(["in_progress", "completed"]).parse(to));
   if (result === "too_early") return { problem: "It is too early to start this journey." };
+  if (result === "return_first") return { problem: "The return journey is still to come. Finish after it." };
   if (result in assignProblems) return { problem: `${assignProblems[result]}${worker.role === "driver" ? " Call the office." : ""}` };
   if (result !== "moved") return { problem: "This journey has changed. Refresh the page." };
   redirect(worker.role === "driver" ? "/driver" : `/staff/bookings/${id}`);

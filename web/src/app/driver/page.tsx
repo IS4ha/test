@@ -15,6 +15,7 @@ export default async function DriverPage() {
   const driver = await requireDriver();
   const jobs = await db.driverJobs(driver.id);
   const open = jobs.filter((j) => j.status !== "completed").sort((a, b) => Number(b.status === "in_progress") - Number(a.status === "in_progress"));
+  const now = new Date();
   const done = jobs.filter((j) => j.status === "completed");
   return (
     <StaffShell title={open.length === 0 ? "No journeys yet" : open.length === 1 ? "1 journey" : `${open.length} journeys`} role={driver.role}>
@@ -22,6 +23,7 @@ export default async function DriverPage() {
       <ol className="grid gap-6 lg:grid-cols-2">
         {open.map((j) => {
           const started = j.status === "in_progress";
+          const waiting = started && j.return_at !== null && j.return_at > now;
           const wishes = extras.filter((e) => j.extras.includes(e.value)).map((e) => e.label).join(", ");
           const stops = [j.pickup, ...j.stops, ...(j.destination ? [j.destination] : [])];
           return (
@@ -37,9 +39,9 @@ export default async function DriverPage() {
               {(j.notes || wishes) && <p className="mt-4 border-l-2 border-gold pl-4 whitespace-pre-line [overflow-wrap:anywhere]">{[wishes, j.notes].filter(Boolean).join("\n")}</p>}
               <Fold title="All details" label={`of ${j.reference}`}><Rows rows={[["Reference", j.reference], ...journeyRows(j)]} /></Fold>
               <div className="mt-5">
-                <StaffForm action={moveJourney.bind(null, j.id, started ? "completed" : "in_progress")} label={`${started ? "Finish" : "Start"} ${j.reference}`} submit={started ? "Finish journey" : "Start journey"} waiting="Saving">
+                {waiting ? <p className="border-l-2 border-gold pl-4">Return pickup: {ukTime(j.return_at!)}. You can finish here once that time comes.</p> : <StaffForm action={moveJourney.bind(null, j.id, started ? "completed" : "in_progress")} label={`${started ? "Finish" : "Start"} ${j.reference}`} submit={started ? "Finish journey" : "Start journey"} waiting="Saving">
                   <p className="px-1 sm:col-span-2">{started ? "Press when everyone is out and has their bags." : "Press when you set off for the pickup."}</p>
-                </StaffForm>
+                </StaffForm>}
               </div>
             </li>
           );

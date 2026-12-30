@@ -655,8 +655,11 @@ begin
   exception when exclusion_violation then return 'driver_busy'; -- the old times come back too
   end;
   select p.* into v_partner from public.partners p join public.vehicles v on v.partner_id = p.id where v.id = b.vehicle_id;
-  update public.bookings set status = 'assigned', driver_id = p_driver, partner_id = v_partner.id,
-    partner_share_pence = case when v_partner.id is not null then round(b.total_pence::numeric * v_partner.share_bp / 10000) end
+  update public.bookings set status = 'assigned', driver_id = p_driver,
+    -- Agreed at the first assignment. Changing the chauffeur keeps it.
+    partner_id = case when b.driver_id is null then v_partner.id else b.partner_id end,
+    partner_share_pence = case when b.driver_id is not null then b.partner_share_pence
+      when v_partner.id is not null then round(b.total_pence::numeric * v_partner.share_bp / 10000) end
     where id = b.id;
   perform public.note_change(p_actor, 'assign', b.id, jsonb_build_object('driver', p_driver));
   -- The number keeps these emails apart when a booking moves from one chauffeur to another and back.
@@ -876,7 +879,9 @@ begin
     if b.pickup_at > now() + interval '12 hours' then return 'too_early'; end if;
     v_problem := public.driver_problem(b, b.driver_id);
     if v_problem is not null then return v_problem; end if;
-  elsif not (p_to = 'completed' and b.status = 'in_progress') then return 'not_now'; end if;
+  elsif not (p_to = 'completed' and b.status = 'in_progress') then return 'not_now';
+  elsif b.return_at > now() then return 'return_first'; -- finishing now would lose the journey back
+  end if;
   update public.bookings set status = p_to::public.booking_status where id = b.id;
   return 'moved';
 end $$;

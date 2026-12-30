@@ -356,6 +356,17 @@ describe("chauffeurs", () => {
     const facts = emails.filter((e) => /driver|chauffeur/.test(e.kind)).map((e) => `${e.kind.split(":")[0]} ${e.kind.split(":")[1] === a ? "a" : "b"} ${e.still_true}`);
     expect([...new Set(facts)].sort()).toEqual(["chauffeur_assigned a true", "chauffeur_assigned b false", "driver_job a true", "driver_job b false", "driver_removed a false", "driver_removed b true"]);
   });
+  it("cannot finish a booking before its return journey", async () => {
+    const id = await request({ return_at: at(20).toISOString() });
+    expect(await offer(id, { back: at(22) })).toBe("offered");
+    await pay(id);
+    await assign(id, await chauffeur());
+    await sql`update public.bookings set pickup_at = now() - interval '1 hour', return_at = now() + interval '1 hour' where id = ${id}`;
+    expect(await move(id, "in_progress")).toBe("moved");
+    expect(await move(id, "completed")).toBe("return_first");
+    await sql`update public.bookings set return_at = now() - interval '1 minute' where id = ${id}`;
+    expect(await move(id, "completed")).toBe("moved");
+  });
   it("see and move only their own journeys, without price or email", async () => {
     const [a, b] = [await chauffeur(), await chauffeur()];
     const [userA, userB] = [await login("driver", a), await login("driver", b)];
@@ -450,6 +461,7 @@ describe("chauffeurs", () => {
       const id = await booked({ name: "Secret Person", pickup: "Secret Street", email: "secret@example.com" });
       await assign(id, await chauffeur());
       await sql`update public.partners set share_bp = 1000 where id = ${partner}`; // agreed share does not change afterwards
+      expect(await assign(id, await chauffeur())).toBe("assigned"); // nor when someone else drives
       const view = await one<{ journeys: { share_pence: number }[] }>(sql`select public.partner_view(${await login("partner", partner)})`);
       expect(view.journeys.map((j) => j.share_pence)).toEqual([30100]);
       expect(JSON.stringify(view)).not.toMatch(/secret/i);
