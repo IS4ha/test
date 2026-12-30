@@ -251,13 +251,14 @@ begin
   ) journeys;
 end $$;
 
--- Example, draft and retired vehicles can never carry a customer. Locks the row, so the answer holds until the end.
-create function public.can_be_booked(p_vehicle uuid) returns boolean
+-- Example, draft, retired and too small vehicles can never carry a customer. Locks the row, so the answer holds until the end.
+create function public.can_be_booked(p_vehicle uuid, p_passengers integer, p_cases integer) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare v public.vehicles;
 begin
   select * into v from public.vehicles where id = p_vehicle for update;
-  return v.id is not null and v.status = 'published' and not v.is_demo;
+  return v.id is not null and v.status = 'published' and not v.is_demo
+    and v.passengers >= p_passengers and v.cases >= p_cases;
 end $$;
 
 create function public.hit_rate_limit(p_key text, p_max integer, p_seconds integer) returns boolean
@@ -349,7 +350,7 @@ declare b public.bookings;
 begin
   if p_page_minutes not between 30 and 60 then raise exception 'Payment pages stay open for 30 to 60 minutes'; end if;
   select * into b from public.bookings where id = p_booking for update;
-  if b.id is null or b.status <> 'awaiting_payment' or b.offer_expires_at <= now() or not public.can_be_booked(b.vehicle_id) then
+  if b.id is null or b.status <> 'awaiting_payment' or b.offer_expires_at <= now() or not public.can_be_booked(b.vehicle_id, b.passengers, b.luggage) then
     return jsonb_build_object('ok', false);
   end if;
   update public.vehicle_blocks set held_until = greatest(held_until, now() + make_interval(mins => p_page_minutes + 10))
@@ -372,7 +373,7 @@ begin
   select * into v_pay from public.payments where checkout_session = p_session;
   if v_pay.id is null then
     if b.status in ('awaiting_payment', 'expired') and p_amount = b.deposit_pence and p_currency = b.currency
-      and public.can_be_booked(b.vehicle_id) then
+      and public.can_be_booked(b.vehicle_id, b.passengers, b.luggage) then
       begin
         perform public.place_blocks(b, 'booking', null);
         insert into public.payments (booking_id, checkout_session, payment_intent, amount_pence, currency, status)
@@ -498,9 +499,12 @@ begin
       nullif(p_vehicle->>'licence_number', ''), p_vehicle->>'status', (p_vehicle->>'is_demo')::boolean);
   else
     perform 1 from public.vehicles where id = v_id for update;
-    -- A car someone is paying for, or has booked, cannot quietly become an example or be withdrawn.
-    if ((p_vehicle->>'is_demo')::boolean or p_vehicle->>'status' <> 'published') and exists (
-      select 1 from public.bookings b where b.vehicle_id = v_id and (b.status in ('confirmed', 'assigned', 'in_progress')
+    -- A car someone is paying for, or has booked, cannot become an example, be withdrawn, or stop fitting them.
+    if exists (
+      select 1 from public.bookings b where b.vehicle_id = v_id
+        and ((p_vehicle->>'is_demo')::boolean or p_vehicle->>'status' <> 'published'
+          or (p_vehicle->>'passengers')::int < b.passengers or (p_vehicle->>'cases')::int < b.luggage)
+        and (b.status in ('confirmed', 'assigned', 'in_progress')
         or (b.status = 'awaiting_payment' and exists (select 1 from public.vehicle_blocks k where k.booking_id = b.id and k.held_until > now()))))
     then return 'in_use'; end if;
     update public.vehicles set name = p_vehicle->>'name', category = p_vehicle->>'category', passengers = (p_vehicle->>'passengers')::int,

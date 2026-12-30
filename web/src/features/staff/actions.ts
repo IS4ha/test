@@ -85,7 +85,7 @@ export async function saveVehicle(_: FormState, form: FormData): Promise<FormSta
   const v = vehicleSchema.safeParse(Object.fromEntries(form));
   if (!v.success) return { problem: v.error.issues.map((i) => i.message).join(". ") };
   const result = await db.saveVehicle(staff.id, v.data);
-  if (result === "in_use") return { problem: "This car has a booking or an open offer, so it must stay published and cannot become an example." };
+  if (result === "in_use") return { problem: "This car has a booking or an open offer, so it must stay published, cannot become an example, and must still fit that group and their cases." };
   if (result !== "saved") return { problem: "This car could not be saved." };
   redirect("/staff/vehicles?saved=1");
 }
