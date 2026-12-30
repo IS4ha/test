@@ -1,3 +1,11 @@
+import type { StaticImageData } from "next/image";
+import airport from "@/assets/airport.webp";
+import corporate from "@/assets/corporate.webp";
+import hourly from "@/assets/hourly.webp";
+import occasion from "@/assets/occasion.webp";
+import road from "@/assets/road.webp";
+import wedding from "@/assets/wedding.webp";
+import type { JourneyType } from "@/features/booking/schema";
 import type { Vehicle } from "./fleet";
 
 export type Experience = {
@@ -7,8 +15,12 @@ export type Experience = {
   intro: string;
   points: { title: string; text: string }[];
   vehicles: Vehicle["slug"][];
-  /** Matches a journey type in the booking form. */
-  journeyType: string;
+  /** Chosen for the customer when they start a request from this page. */
+  journeyType: JourneyType;
+  image: StaticImageData;
+  alt: string;
+  /** Which part of the picture to keep when it is cropped. */
+  focus?: string;
 };
 
 /** Service wording is a draft until the owner confirms what is offered. */
@@ -25,6 +37,8 @@ export const experiences: Experience[] = [
     ],
     vehicles: ["luxury-suvs", "luxury-saloons"],
     journeyType: "airport",
+    image: airport,
+    alt: "A black saloon with its boot open outside an airport terminal in the rain, two leather suitcases beside it",
   },
   {
     slug: "corporate-travel",
@@ -38,6 +52,9 @@ export const experiences: Experience[] = [
     ],
     vehicles: ["luxury-saloons", "luxury-suvs"],
     journeyType: "corporate",
+    image: corporate,
+    alt: "A black saloon outside a glass office building at night, its rear door open on a cream leather cabin",
+    focus: "40% 60%",
   },
   {
     slug: "weddings",
@@ -51,6 +68,8 @@ export const experiences: Experience[] = [
     ],
     vehicles: ["supercars", "luxury-saloons", "luxury-suvs"],
     journeyType: "wedding",
+    image: wedding,
+    alt: "A black saloon with ivory ribbons and white roses outside a stone country house at sunset",
   },
   {
     slug: "special-occasions",
@@ -64,6 +83,9 @@ export const experiences: Experience[] = [
     ],
     vehicles: ["supercars", "luxury-suvs", "luxury-saloons"],
     journeyType: "occasion",
+    image: occasion,
+    alt: "A black supercar with its headlights on at the foot of theatre steps, hundreds of lights above it",
+    focus: "35% 60%",
   },
   {
     slug: "hourly-hire",
@@ -77,6 +99,8 @@ export const experiences: Experience[] = [
     ],
     vehicles: ["luxury-saloons", "luxury-suvs"],
     journeyType: "hourly",
+    image: hourly,
+    alt: "The front of a rain-covered black saloon on a cobbled street in the evening",
   },
   {
     slug: "long-journeys",
@@ -90,5 +114,8 @@ export const experiences: Experience[] = [
     ],
     vehicles: ["luxury-suvs", "luxury-saloons"],
     journeyType: "long-distance",
+    image: road,
+    alt: "A dark SUV on a mountain road beside a lake, first light on the ridge",
+    focus: "84% 60%",
   },
 ];

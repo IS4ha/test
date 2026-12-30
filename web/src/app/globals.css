@@ -94,6 +94,31 @@
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
+/* ---------- Depth while scrolling ----------
+   Runs in the browser's own scroll timeline, so it needs no script. Browsers
+   without it, and people who prefer reduced motion, get the still picture. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .drift { animation: drift linear both; animation-timeline: view(); }
+    .hero-out { animation: hero-out linear both; animation-timeline: scroll(); animation-range: 0 90vh; }
+    .hero-near { animation: hero-near linear both; animation-timeline: scroll(); animation-range: 0 90vh; }
+  }
+}
+@keyframes drift { from { transform: scale(1.14) translateY(-4%); } to { transform: scale(1.14) translateY(4%); } }
+@keyframes hero-out { to { transform: translateY(12vh); opacity: 0.15; } }
+@keyframes hero-near { to { transform: translateY(3vh) scale(1.07); } }
+
+/* ---------- Experiences gallery (wide screens) ----------
+   One panel is open. Pointing at, or tabbing to, another opens it instead. */
+@media (min-width: 64rem) {
+  .panels > li { flex: 1 1 0; transition: flex-grow 0.7s var(--ease-arrive); }
+  .panels > li:hover, .panels > li:focus-within, .panels:not(:hover, :focus-within) > li:first-child { flex-grow: 5; }
+  .panels .closed, .panels .open { transition: opacity 0.35s ease; }
+  .panels .open { opacity: 0; }
+  .panels > li:is(:hover, :focus-within) .open, .panels:not(:hover, :focus-within) > li:first-child .open { opacity: 1; transition-delay: 0.2s; }
+  .panels > li:is(:hover, :focus-within) .closed, .panels:not(:hover, :focus-within) > li:first-child .closed { opacity: 0; }
+}
+
 /* Side-to-side fleet on phones */
 .rail { scrollbar-width: none; }
 .rail::-webkit-scrollbar { display: none; }
@@ -103,4 +128,4 @@
 input[type="date"], input[type="time"] { position: relative; min-width: 0; -webkit-appearance: none; appearance: none; min-height: 1.6em; }
 input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 input::-webkit-date-and-time-value { text-align: left; }
-.on-ivory input, .on-ivory select { color-scheme: light; }
+.on-ivory :is(input, select, textarea) { color-scheme: light; }

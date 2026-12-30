@@ -1,33 +1,40 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { type Draft, type Field, emptyDraft, fields } from "./schema";
+import { type Draft, emptyDraft } from "./schema";
 
 /**
  * The unfinished request, kept in this browser tab only.
  * It is never put in a web address, because addresses are personal.
+ * Name, email, phone and notes are not stored at all: a refresh clears them.
  */
-const KEY = "journey-draft";
+const KEY = "journey-draft-2";
+const PRIVATE = ["name", "email", "phone", "notes"] as const satisfies readonly (keyof Draft)[];
 const listeners = new Set<() => void>();
 let current: Draft | null = null;
 
+const sameKind = (a: unknown, b: unknown) =>
+  Array.isArray(a) ? Array.isArray(b) && b.every((x) => typeof x === "string") : typeof a === typeof b;
+
 function read(): Draft {
   if (current) return current;
-  let saved: Partial<Draft> = {};
+  let saved: Record<string, unknown> = {};
   try {
     saved = JSON.parse(sessionStorage.getItem(KEY) ?? "{}") ?? {};
   } catch {
     // Storage can be blocked. The form still works for this visit.
   }
-  current = { ...emptyDraft };
-  for (const f of fields) if (typeof saved[f] === "string") current[f] = saved[f];
+  const known = Object.entries(emptyDraft).map(([k, empty]) => [k, sameKind(empty, saved[k]) ? saved[k] : empty]);
+  current = Object.fromEntries(known) as Draft;
   return current;
 }
 
-export function setDraft(field: Field, value: string) {
-  current = { ...read(), [field]: value };
+export function setDraft(change: Partial<Draft>) {
+  current = { ...read(), ...change };
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(current));
+    const keep: Partial<Draft> = { ...current };
+    for (const field of PRIVATE) delete keep[field];
+    sessionStorage.setItem(KEY, JSON.stringify(keep));
   } catch {
     // See above.
   }

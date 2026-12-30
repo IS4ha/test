@@ -1,5 +1,5 @@
 import { Hero } from "@/components/hero";
-import { ClosingCall, ExperiencesSection, FleetSection, Promises, Story } from "@/components/sections";
+import { ClosingCall, ExperiencesSection, FleetSection, Promises, Story, WalesSection } from "@/components/sections";
 
 export default function HomePage() {
   return (
@@ -8,6 +8,7 @@ export default function HomePage() {
       <Story />
       <FleetSection />
       <ExperiencesSection />
+      <WalesSection />
       <Promises />
       <ClosingCall />
     </>

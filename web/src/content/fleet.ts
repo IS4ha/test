@@ -14,6 +14,8 @@ export type Vehicle = {
   /** Seats after the chauffeur's own. */
   passengers: number;
   luggage: string;
+  /** Large cases that fit. A soft bag does not count. */
+  cases: number;
   suits: string[];
   goodToKnow: string;
   image: StaticImageData;
@@ -35,6 +37,7 @@ export const fleet: Vehicle[] = [
     ],
     passengers: 1,
     luggage: "1 soft bag",
+    cases: 0,
     suits: ["Weddings", "Special occasions"],
     goodToKnow:
       "There is one passenger seat beside the chauffeur. Where a supercar can be used depends on local licensing, so we confirm each request by hand.",
@@ -54,6 +57,7 @@ export const fleet: Vehicle[] = [
     ],
     passengers: 4,
     luggage: "4 cases",
+    cases: 4,
     suits: ["Airport transfers", "Long journeys", "Weddings"],
     goodToKnow: "Travelling with children? Tell us their ages in your request so seats can be discussed.",
     image: suv,
@@ -72,6 +76,7 @@ export const fleet: Vehicle[] = [
     ],
     passengers: 3,
     luggage: "3 cases",
+    cases: 3,
     suits: ["Corporate travel", "Airport transfers", "Hourly hire"],
     goodToKnow: "The most comfortable choice for two people. A third passenger takes the middle seat.",
     image: saloon,

@@ -14,7 +14,17 @@ Status: chosen by the owner on 30 December 2026: "a mix of everything, mostly D"
 
 Changed from D: the private jet picture is gone (it promised something we do not offer), there is much more space between sections, the brand story is written out, and cards show passengers and luggage.
 
-Screenshots of the working site: [homepage on a computer](design/homepage-desktop.png), [homepage on a phone](design/homepage-iphone.png), [fleet](design/fleet-desktop.png), [menu](design/menu-iphone.png), [choosing a car](design/booking-2-iphone.png), [checking a request](design/booking-3-iphone.png). The earlier canvas and the Figma file show the first proposal and are kept for history only.
+## Second version, same day
+
+The owner asked for it to be improved. What changed:
+
+- **New pictures** for the SUV, the saloon, the interior and all six experiences, made in Figma to match the supercar. No people in the new ones: generated people looked drawn.
+- **Experiences** became a gallery of tall pictures that open as you point at them, and swipe on phones. The opening behaviour is adapted from "Hover Expand Gallery" on 21st.dev, rebuilt with links and no script.
+- **Wales** has its own full-width picture section. The closing section sits over the interior picture.
+- **Depth while scrolling**: the headline sinks behind the car, and large pictures drift slightly.
+- **Experience pages** open with their own large picture.
+
+Screenshots of the working site: [homepage on a computer](design/homepage-desktop.png), [homepage on a phone](design/homepage-iphone.png), [weddings](design/weddings-desktop.png), [booking on a phone](design/booking-iphone.png), [booking on a computer](design/booking-desktop.png). [Figma](https://www.figma.com/design/dnHfEgIl37ukOLNJCAvE2W) has the current screens on the page "Website (current)" and the pictures on "Example pictures". The site leads; Figma is a copy of it.
 
 ## Colour
 
@@ -47,15 +57,26 @@ Button (main, second, text), field, journey-type tabs, booking panel, vehicle ca
 
 ## Homepage
 
-Order: opening scene with booking bar, chauffeur and brand story, fleet, experiences on ivory, what to expect, closing request, footer.
+Order: opening scene with booking bar, chauffeur and brand story, fleet, experiences on ivory, Wales, what to expect, closing request, footer.
 
 - **Computer:** booking bar inside the first screen at 1440 by 900.
 - **Tablet:** the same scene, booking bar in two or three columns.
 - **Phone:** headline on two lines, car running off the right edge, two buttons in thumb reach. Booking opens as its own page with one Continue button. The fleet swipes sideways with the next card showing.
 
+## Booking screens
+
+Five steps: journey, vehicle, extras, details, review. Then the status screens in `/reserve/example`.
+
+- One clear button per step. On phones it stays at the bottom of the screen.
+- Questions appear only when they matter: flight number for airports, hours for hourly hire, ribbons for weddings.
+- An answer is judged once the person has left the field, and the message says how to fix it.
+- A car that cannot take the group stays visible, dimmed, with the reason.
+- The word "booked" appears only after payment. Every example screen carries a gold "Example screen" band.
+
 ## Motion
 
 - Opening scene: the car comes out of the dark over 2.2 seconds while one sweep of light crosses it, once.
+- Scrolling: the headline moves behind the car and large pictures drift. This uses the browser's own scroll timeline, so browsers without it show a still page.
 - Sections: one entrance, 900 ms. Controls: 200 ms.
 - With reduced motion on, everything is shown in place.
 - Hero video, when it exists: silent, under 3 MB on phones, with a still image first.

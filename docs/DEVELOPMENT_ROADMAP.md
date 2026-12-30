@@ -1,6 +1,6 @@
 # Development roadmap
 
-Progress on 30 December 2026: a first version of phases 2 and 3 is built in `web/` as a preview, with a three-step preview of the request form. Still needed for phase 3: real company details, licensed photographs, confirmed service wording, and speed checks on a hosted site.
+Progress on 30 December 2026: the visual website (phase 3) and the booking screens (phase 4) are built in `web/` as a preview. Still needed for phase 3: real company details, licensed photographs, confirmed service wording and speed checks on a hosted site. Still needed for phase 4: address suggestions, which need a Google Maps account.
 
 Each phase ends with a working project, passing tests, a pull request and a plain-language summary. The next begins after the owner approves.
 

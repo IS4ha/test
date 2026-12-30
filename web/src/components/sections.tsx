@@ -3,6 +3,7 @@ import Link from "next/link";
 import chauffeur from "@/assets/chauffeur.webp";
 import interior from "@/assets/interior.webp";
 import { site } from "@/config/site";
+import road from "@/assets/road.webp";
 import { experiences } from "@/content/experiences";
 import { fleet } from "@/content/fleet";
 import { ButtonLink, TextLink } from "./button";
@@ -54,15 +55,51 @@ export function FleetSection() {
 
 export function ExperiencesSection() {
   return (
-    <section className="on-ivory section bg-ivory text-obsidian" aria-labelledby="experiences-title">
-      <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.25fr] lg:gap-20">
-        <Reveal>
-          <h2 id="experiences-title" className="title">Experiences</h2>
-          <p className="mt-5 max-w-sm text-lg text-ink-soft">Every request begins with the occasion. The car and the timing follow.</p>
-          <Image src={interior} alt="Cream leather rear seats of a luxury saloon at night, rain on the window" sizes="(min-width: 1024px) 40vw, 100vw"
-            className="mt-10 aspect-[16/9] w-full object-cover lg:aspect-[4/3]" />
+    <section className="on-ivory section overflow-hidden bg-ivory text-obsidian" aria-labelledby="experiences-title">
+      <Reveal className="wrap flex flex-wrap items-end justify-between gap-6">
+        <h2 id="experiences-title" className="title">Experiences</h2>
+        <p className="max-w-sm text-lg text-ink-soft">Every request begins with the occasion. The car and the timing follow.</p>
+      </Reveal>
+      <Reveal className="mt-10 lg:mt-14"><ExperienceGallery /></Reveal>
+    </section>
+  );
+}
+
+/** Tall pictures that open sideways on wide screens and swipe on phones. */
+export function ExperienceGallery() {
+  return (
+    <ul aria-label="Experiences" className="panels rail mx-auto flex max-w-[1360px] snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 md:scroll-px-10 md:px-10 lg:h-[40rem] lg:gap-2 lg:overflow-visible">
+      {experiences.map((e) => (
+        <li key={e.slug} className="relative aspect-[3/4.4] w-[78%] max-w-[22rem] shrink-0 snap-start overflow-hidden bg-black text-ivory lg:aspect-auto lg:w-auto lg:max-w-none">
+          <Image src={e.image} alt={e.alt} sizes="(min-width: 1024px) 640px, 80vw" style={{ objectPosition: e.focus }}
+            className="absolute inset-y-0 left-1/2 h-full w-full max-w-none -translate-x-1/2 object-cover lg:w-[40rem]" />
+          <span className="absolute inset-0 bg-linear-to-t from-obsidian/95 via-obsidian/30 via-45% to-transparent" />
+          <Link href={`/experiences/${e.slug}`} className="absolute inset-0 flex items-end p-6 focus-visible:-outline-offset-4 focus-visible:!outline-gold lg:p-0">
+            <span aria-hidden className="closed absolute bottom-6 left-1/2 hidden -translate-x-1/2 rotate-180 font-display text-xl font-light whitespace-nowrap [writing-mode:vertical-rl] lg:block">{e.title}</span>
+            <span className="open lg:w-[27rem] lg:shrink-0 lg:p-8">
+              <span className="block font-display text-[1.75rem] leading-tight font-light lg:text-[2.25rem]">{e.title}</span>
+              <span className="mt-2 flex items-end justify-between gap-6 text-mist"><span>{e.summary}</span><Icon name="arrow" className="mb-0.5 text-ivory" /></span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Where it starts: one wide picture, few words. */
+export function WalesSection() {
+  return (
+    <section className="relative isolate overflow-hidden bg-obsidian" aria-labelledby="wales-title">
+      <Image src={road} alt="A dark SUV on a mountain road beside a lake, first light on the ridge" sizes="(min-width: 768px) 100vw, 180vw"
+        className="drift absolute inset-0 -z-10 h-full w-full object-cover object-[86%_50%] md:object-[50%_60%]" />
+      <div className="absolute inset-0 -z-10 bg-linear-to-b from-obsidian/90 via-obsidian/45 via-40% to-transparent md:bg-linear-to-r md:from-obsidian/85 md:via-obsidian/20 md:to-transparent" />
+      <div className="wrap flex min-h-[44rem] items-start pt-20 pb-24 md:min-h-[min(100svh,56rem)] md:items-center">
+        <Reveal className="max-w-lg">
+          <h2 id="wales-title" className="title">It begins in Wales<span className="text-gold">.</span></h2>
+          <p className="mt-6 text-lg text-ivory">Slate, sea and mountain roads. Some journeys are worth taking slowly, from a quiet seat with nothing to do but look.</p>
+          <div className="mt-6"><TextLink href="/experiences/long-journeys">Long journeys</TextLink></div>
         </Reveal>
-        <Reveal delay={0.1}><ExperienceList /></Reveal>
       </div>
     </section>
   );
@@ -73,8 +110,9 @@ export function ExperienceList() {
     <ul className="border-t border-obsidian/20">
       {experiences.map((e) => (
         <li key={e.slug} className="border-b border-obsidian/20">
-          <Link href={`/experiences/${e.slug}`} className="group flex items-center justify-between gap-6 py-6">
-            <span>
+          <Link href={`/experiences/${e.slug}`} className="group flex items-center gap-5 py-5 sm:gap-8">
+            <Image src={e.image} alt="" sizes="160px" style={{ objectPosition: e.focus }} className="aspect-[3/4] w-20 shrink-0 object-cover sm:aspect-[4/3] sm:w-40" />
+            <span className="grow">
               <span className="block font-display text-2xl font-light lg:text-[1.75rem]">{e.title}</span>
               <span className="mt-1 block text-ink-soft">{e.summary}</span>
             </span>
@@ -96,19 +134,21 @@ const promises = [
 
 export function Promises() {
   return (
-    <section className="section" aria-labelledby="promises">
-      <div className="wrap">
-        <Reveal><h2 id="promises" className="title max-w-2xl">What you can expect</h2></Reveal>
-        <Reveal>
-          <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-5 lg:gap-x-8">
-            {promises.map(([title, text]) => (
-              <li key={title} className="border-t border-graphite pt-5">
-                <h3 className="font-sans text-base font-semibold">{title}</h3>
-                <p className="mt-2 text-[0.9375rem] text-ash">{text}</p>
-              </li>
-            ))}
-          </ul>
+    <section className="section" aria-labelledby="promises-title">
+      <div className="wrap grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
+        <Reveal className="lg:sticky lg:top-32 lg:self-start">
+          <h2 id="promises-title" className="title">What you can expect</h2>
         </Reveal>
+        <ul className="border-b border-graphite">
+          {promises.map(([title, text]) => (
+            <li key={title} className="border-t border-graphite">
+              <Reveal className="grid gap-2 py-7 sm:grid-cols-[1fr_1.2fr] sm:gap-8">
+                <h3 className="text-2xl lg:text-[1.75rem]">{title}</h3>
+                <p className="text-mist">{text}</p>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -116,13 +156,13 @@ export function Promises() {
 
 export function ClosingCall({ title = "Where shall we take you?" }: { title?: string }) {
   return (
-    <section className="section bg-charcoal" aria-labelledby="closing">
-      <Reveal className="wrap flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
-        <div>
-          <h2 id="closing" className="title">{title}</h2>
-          <p className="mt-4 text-lg text-mist">Send a request. We confirm the car and the price before you pay.</p>
-        </div>
-        <ButtonLink href="/reserve" className="w-full sm:w-auto">RESERVE YOUR EXPERIENCE</ButtonLink>
+    <section className="relative isolate overflow-hidden bg-obsidian" aria-labelledby="closing-title">
+      <Image src={interior} alt="" sizes="(min-width: 768px) 100vw, 180vw" className="drift absolute inset-0 -z-10 h-full w-full object-cover object-[70%_50%]" />
+      <div className="absolute inset-0 -z-10 bg-linear-to-t from-obsidian via-obsidian/60 to-obsidian/20 md:bg-linear-to-r md:from-obsidian/95 md:via-obsidian/55 md:to-transparent" />
+      <Reveal className="wrap flex min-h-[36rem] flex-col items-start justify-end py-16 md:min-h-[40rem] md:justify-center md:py-24">
+        <h2 id="closing-title" className="title max-w-xl">{title}</h2>
+        <p className="mt-4 max-w-md text-lg text-ivory">Send a request. We confirm the car and the price before you pay.</p>
+        <ButtonLink href="/reserve" className="mt-8 w-full sm:w-auto">RESERVE YOUR EXPERIENCE</ButtonLink>
       </Reveal>
     </section>
   );

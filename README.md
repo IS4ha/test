@@ -2,7 +2,7 @@
 
 Premium chauffeur booking: a marketing website, a booking engine and the dashboards behind it.
 
-**Status: visual website, preview.** The public pages are built in [`web/`](web). Nothing can be booked, vehicles are examples, and company details are placeholders.
+**Status: visual website, preview.** The public pages and the five-step booking screens are built in [`web/`](web). Nothing can be booked, vehicles are examples, and company details are placeholders.
 
 To run it (Node 20.9 or later):
 

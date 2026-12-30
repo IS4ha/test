@@ -9,11 +9,11 @@ export function Hero() {
     <section className="hero relative overflow-hidden pt-[calc(6.5rem+env(safe-area-inset-top))] md:pt-28 lg:pt-32" aria-labelledby="hero-title">
       <div className="wrap hero-text md:text-center">
         <p className="mb-4 text-[0.9375rem] tracking-[0.12em] text-mist md:mb-5 md:text-base">{site.tagline}</p>
-        <h1 id="hero-title" className="md:-mx-10">
+        <h1 id="hero-title" className="hero-out md:-mx-10">
           ARRIVE <br className="md:hidden" />DIFFERENT<span className="text-gold">.</span>
         </h1>
       </div>
-      <div className="stage">
+      <div className="stage hero-near">
         <Image src={car} alt="A black supercar in a dark studio, headlights on" preload sizes="(min-width: 768px) 88vw, 142vw" className="hero-car h-auto w-full" />
         <Image src={car} alt="" aria-hidden sizes="(min-width: 768px) 88vw, 142vw" className="sweep pointer-events-none absolute inset-0 h-auto w-full" />
       </div>

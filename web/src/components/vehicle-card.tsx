@@ -12,16 +12,16 @@ export function VehicleCard({ vehicle: v }: { vehicle: Vehicle }) {
     <article className="on-ivory group relative flex h-full flex-col bg-ivory text-obsidian">
       <div className="relative overflow-hidden">
         <Image src={v.image} alt={v.alt} sizes="(min-width: 1024px) 33vw, 86vw"
-          className="aspect-[11/5] w-full object-cover transition-transform duration-700 ease-arrive motion-safe:group-hover:scale-[1.03]" />
+          className="aspect-[11/5] w-full object-cover object-[50%_70%] transition-transform duration-700 ease-arrive motion-safe:group-hover:scale-[1.03]" />
         {v.isDemo && <ExampleTag />}
       </div>
-      <div className="flex grow flex-col p-6 lg:p-7">
+      <div className="flex grow flex-col p-5 sm:p-6 lg:p-7">
         <h3 className="text-[1.75rem]">{v.category}</h3>
         <p className="mt-2 text-ink-soft">{v.summary}</p>
         <Specs vehicle={v} />
-        <p className="mt-auto flex items-center justify-between gap-3 whitespace-nowrap border-t border-obsidian/15 pt-4 text-[0.9375rem]">
+        <p className="mt-auto flex items-center justify-between gap-2 whitespace-nowrap border-t border-obsidian/15 pt-4 text-[0.9375rem]">
           <span className="text-ink-soft">Quote on request</span>
-          <Link href={`/fleet/${v.slug}`} className="inline-flex min-h-11 items-center gap-2 font-semibold after:absolute after:inset-0">
+          <Link href={`/fleet/${v.slug}`} className="inline-flex min-h-11 items-center gap-1.5 font-semibold after:absolute after:inset-0">
             View {v.plural} <Icon name="arrow" size={18} />
           </Link>
         </p>

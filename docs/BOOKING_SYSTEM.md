@@ -1,14 +1,16 @@
 # Booking system
 
-Status: proposed.
+Status: the customer screens below are built as a preview in `web/src/features/booking`. Nothing is sent or stored on a server. Prices, availability and payment are still proposed.
 
 ## Customer steps
 
-1. **Journey:** pickup, destination, stops, date, time, passengers, luggage, type.
+1. **Journey:** type, pickup, up to three stops, destination, date, time, passengers, large cases, return journey. Flight number for airports, hours for hourly hire.
 2. **Vehicle:** cars that fit, with price. Cars that do not fit say why.
 3. **Extras:** waiting time, airport meeting, occasion, requests.
 4. **Your details:** account or guest.
 5. **Review and pay or request.**
+
+Built rules: times are UK time, the hour skipped when the clocks change is refused, a return must follow the first journey, and `status.ts` allows a booking to become confirmed only from "awaiting payment". Journey answers stay in the browser tab; name, email, phone and notes are not stored at all.
 
 Then a confirmation page and email, showing the real status.
 

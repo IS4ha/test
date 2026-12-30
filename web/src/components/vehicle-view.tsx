@@ -1,7 +1,8 @@
 import Image from "next/image";
 import { experiences } from "@/content/experiences";
 import type { Vehicle } from "@/content/fleet";
-import { ButtonLink, TextLink } from "./button";
+import { ReserveLink } from "@/features/booking/reserve-link";
+import { TextLink } from "./button";
 import { ClosingCall } from "./sections";
 import { ExampleTag, Specs } from "./vehicle-card";
 
@@ -10,7 +11,7 @@ export function VehicleView({ vehicle: v }: { vehicle: Vehicle }) {
     <>
       <div className="relative mx-auto max-w-[1760px] pt-16 lg:pt-20">
         <div className="relative">
-          <Image src={v.image} alt={v.alt} preload sizes="100vw" className="aspect-[16/9] w-full object-cover lg:aspect-[21/9]" />
+          <Image src={v.image} alt={v.alt} preload sizes="100vw" className="aspect-[16/9] w-full object-cover object-[50%_72%] lg:aspect-[21/9]" />
           {v.isDemo && <ExampleTag />}
         </div>
       </div>
@@ -25,7 +26,7 @@ export function VehicleView({ vehicle: v }: { vehicle: Vehicle }) {
           <Specs vehicle={v} className="mt-5" />
           <p className="mt-5 border-t border-obsidian/15 pt-5 text-ink-soft">{v.goodToKnow}</p>
           <p className="mt-5 font-semibold">Quote on request</p>
-          <ButtonLink href="/reserve" style="dark" className="mt-6 w-full">Reserve a Vehicle</ButtonLink>
+          <ReserveLink choose={{ vehicle: v.slug }} style="dark" className="mt-6 w-full">Reserve a Vehicle</ReserveLink>
         </aside>
       </div>
       <section className="wrap pb-20 md:pb-28" aria-labelledby="suits">

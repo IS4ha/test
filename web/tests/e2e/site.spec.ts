@@ -5,7 +5,7 @@ const pages = [
   "/", "/fleet", "/fleet/supercars", "/fleet/luxury-suvs", "/fleet/luxury-saloons", "/experiences",
   "/experiences/airport-transfers", "/experiences/corporate-travel", "/experiences/weddings",
   "/experiences/special-occasions", "/experiences/hourly-hire", "/experiences/long-journeys",
-  "/about", "/contact", "/reserve", "/login", "/privacy", "/terms",
+  "/about", "/contact", "/reserve", "/reserve/example", "/login", "/privacy", "/terms",
 ];
 const widths = [375, 390, 430, 768, 1024, 1440];
 const nextYear = `${new Date().getUTCFullYear() + 1}-07-01`;
@@ -43,6 +43,7 @@ for (const width of widths) {
 
 for (const width of [390, 1440]) {
   test(`accessibility checks pass at ${width}px`, async ({ browser }) => {
+    test.setTimeout(90_000); // visits every page
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     const page = await context.newPage();
     for (const path of pages) {
@@ -97,22 +98,101 @@ test("the booking bar explains missing answers, then carries the journey to the 
   await expect(page.locator("#reserve-pickup")).toHaveValue("Test Street, Cardiff");
 });
 
-test("a request can be reviewed but never claims to be sent", async ({ page }) => {
+const next = (page: Page) => page.locator("main form").getByRole("button", { name: "Continue" }).click();
+const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+
+test("all five booking steps work, and nothing is ever sent", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") sent.push(r.url()); });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/reserve");
+
+  await next(page);
+  await expect(page.getByText("Enter where we should collect you")).toBeVisible();
+  await expect(page.locator("#reserve-pickup")).toBeFocused();
   await fill(page, "reserve", "2");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choose your car");
+  await page.getByRole("button", { name: "Add a stop" }).click();
+  await next(page);
+  await expect(page.getByText("Enter the stop, or remove it")).toBeVisible();
+  await page.locator('[id="reserve-stops.0"]').fill("Test Stop, Swansea");
+  await next(page);
+
+  await expect(heading(page)).toHaveText("Choose your car");
   await expect(page.getByText("Carries 1 passenger, and you are 2")).toBeVisible();
   await expect(page.locator('input[value="supercars"]')).toBeDisabled();
-  await page.getByText("Luxury SUVs").click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("nothing has been sent", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Send request/ })).toBeDisabled();
-  await expect(page.getByText(/request (sent|received)|booking confirmed/i)).toHaveCount(0);
+  await next(page);
+  await expect(page.getByText("Choose a car, or ask us to suggest one.")).toBeVisible();
+  await page.getByText("Luxury SUVs").first().click();
+  await next(page);
+
+  await page.getByText("A child seat").click();
+  await page.locator("#reserve-notes").fill("Test note");
+  await next(page);
+
+  await page.locator("#reserve-name").fill("Test Person");
+  await page.locator("#reserve-email").fill("test@");
+  await page.locator("#reserve-phone").fill("029 2000 0000");
+  await expect(page.getByText("Enter an email address like")).toBeVisible(); // on leaving the field
+  await page.locator("#reserve-email").fill("test@example.com");
+  await next(page);
+
+  await expect(heading(page)).toHaveText("Check your request");
+  for (const text of ["Test Stop, Swansea", "Luxury SUVs", "A child seat", "Test note", "test@example.com"]) {
+    await expect(page.locator("form").getByText(text)).toBeVisible();
+  }
+  await expect(page.getByText("nothing has been sent")).toBeVisible();
+  const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }));
+  for (const secret of ["test@example.com", "Test Person", "2000 0000", "Test note"]) expect(stored).not.toContain(secret);
+
+  await page.getByRole("link", { name: "See what happens next" }).click();
+  await expect(page.getByText("Example screen. This is not a real booking.")).toBeVisible();
   expect(sent).toEqual([]);
+});
+
+test("the browser's Back button goes back one step and keeps the answers", async ({ page }) => {
+  await page.goto("/reserve");
+  await fill(page, "reserve");
+  await next(page);
+  await page.getByText("Luxury Saloons").first().click();
+  await next(page);
+  await expect(heading(page)).toHaveText("Anything to arrange?");
+  await page.goBack();
+  await expect(heading(page)).toHaveText("Choose your car");
+  await expect(page.locator('input[value="luxury-saloons"]')).toBeChecked();
+  await page.goBack();
+  await expect(page.locator("#reserve-pickup")).toHaveValue("Test Street, Cardiff");
+  await page.reload();
+  await expect(page.locator("#reserve-pickup")).toHaveValue("Test Street, Cardiff");
+});
+
+test("starting from a vehicle or an occasion carries the choice into the form", async ({ page }) => {
+  await page.goto("/experiences/weddings");
+  await page.locator("main").getByRole("link", { name: "Reserve a Vehicle" }).first().click();
+  await expect(page.locator("#reserve-journeyType")).toHaveValue("wedding");
+  await page.goto("/fleet/luxury-suvs");
+  await page.locator("main").getByRole("link", { name: "Reserve a Vehicle" }).first().click();
+  await fill(page, "reserve");
+  await next(page);
+  await expect(page.locator('input[value="luxury-suvs"]')).toBeChecked();
+});
+
+test("hourly hire and return journeys ask only what they need", async ({ page }) => {
+  await page.goto("/reserve");
+  await page.locator("#reserve-journeyType").selectOption("hourly");
+  await expect(page.locator("#reserve-hours")).toBeVisible();
+  await expect(page.getByText("I need a return journey")).toBeHidden();
+  await page.locator("#reserve-journeyType").selectOption("airport");
+  await expect(page.locator("#reserve-flight")).toBeVisible();
+  await page.getByText("I need a return journey").click();
+  await expect(page.locator("#reserve-returnDate")).toBeVisible();
+});
+
+test("example status screens are always labelled as examples", async ({ page }) => {
+  await page.goto("/reserve/example");
+  for (const tab of await page.getByRole("tab").all()) {
+    await tab.click();
+    await expect(page.getByRole("tabpanel")).toContainText("Example screen. This is not a real booking.");
+  }
 });
 
 test("fleet categories work with the arrow keys", async ({ page }) => {
