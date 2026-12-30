@@ -10,7 +10,7 @@ import { makeToken } from "./links";
 type Email = { to: "customer" | "staff" | "driver"; subject: string; lines: string[]; button?: string };
 
 /** What each email says, or null when it is no longer true and should not go out. */
-export function writeEmail(kind: string, b: CustomerBooking): Email | null {
+export function writeEmail(kind: string, b: CustomerBooking, refund: number | null): Email | null {
   const ref = b.reference;
   const name = kind.split(":")[0]!; // Some kinds carry an id after a colon
   const own = b.staff_message ? [b.staff_message] : [];
@@ -32,7 +32,7 @@ export function writeEmail(kind: string, b: CustomerBooking): Email | null {
         lines: [`${b.driver_name} will be your chauffeur, driving the ${b.vehicle_name}${b.registration ? `, registration ${b.registration}` : ""}.`] };
     case "cancelled_by_staff":
       return { to: "customer", subject: `Your booking ${ref} is cancelled`,
-        lines: ["We have cancelled this journey, so no car will come.", ...(b.refund_pence ? [`We are sending ${money(b.refund_pence)} back to your card.`] : []), ...(b.cancel_message ? [b.cancel_message] : [])] };
+        lines: ["We have cancelled this journey, so no car will come.", ...(refund ? [`We are sending ${money(refund)} back to your card.`] : []), ...(b.cancel_message ? [b.cancel_message] : [])] };
     case "driver_job":
       if (b.status !== "assigned") return null;
       return { to: "driver", subject: `New journey ${ref}, ${ukTime(b.pickup_at)}`, button: "See your journeys", lines: ["The office has given you a journey. The customer's details are on your page."] };
@@ -46,8 +46,9 @@ export function writeEmail(kind: string, b: CustomerBooking): Email | null {
     case "cancelled":
       return { to: "customer", subject: `Your request ${ref} is cancelled`, lines: ["As you asked, we have cancelled this request."] };
     case "refunded":
+      if (!refund) return null;
       return { to: "customer", subject: `We have sent money back to you, ${ref}`, button: "See your booking",
-        lines: [`We have returned ${money(b.refund_pence)} to your card. Banks can take several days to show it.`,
+        lines: [`We have returned ${money(refund)} to your card. Banks can take several days to show it.`,
           isBooked(b.status) ? "Your booking itself is safe and has not changed." : "This journey is not booked."] };
     case "staff_new_request":
       return { to: "staff", subject: `New request ${ref}`, button: "Answer it", lines: ["A new journey request is waiting for an answer."] };
@@ -101,10 +102,10 @@ export const sendLink = async (to: string, subject: string, lines: string[], lab
 export async function sendWaitingEmails(): Promise<void> {
   const { email: settings, siteUrl, linkSecret } = config();
   if (!settings || !siteUrl || !linkSecret) return; // They wait in the queue until email is connected.
-  for (const { id, kind, booking: b, driver } of await db.claimEmails(10)) {
+  for (const { id, kind, booking: b, refund_pence: refund, driver } of await db.claimEmails(10)) {
     let problem: string | null;
     try {
-      const email = writeEmail(kind, b);
+      const email = writeEmail(kind, b, refund);
       const to = email && { customer: b.email, staff: settings.staff, driver: driver?.email }[email.to];
       const link = email && { customer: `${siteUrl}/booking/open/${makeToken(b.id, b.link_until, linkSecret)}`, staff: `${siteUrl}/staff/bookings/${b.id}`, driver: `${siteUrl}/driver` }[email.to];
       problem = email && to && link ? await post(id, to, email.subject, render(email.lines, journeyRows(b), email.button ? { label: email.button, link } : undefined)) : null;

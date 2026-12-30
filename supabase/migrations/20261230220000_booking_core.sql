@@ -260,10 +260,8 @@ begin
     select 1 from public.payments p where p.booking_id = new.id and p.status = 'paid') then
     raise exception 'A booking cannot be confirmed before it is paid';
   end if;
-  -- Councils want these on record before a journey starts.
-  if new.status = 'in_progress' and not exists (
-    select 1 from public.drivers d, public.vehicles v where d.id = new.driver_id and v.id = new.vehicle_id
-      and d.licence_number is not null and v.licence_number is not null) then
+  -- Checked again here, because a licence can be changed after the chauffeur was assigned.
+  if new.status = 'in_progress' and public.driver_problem(new, new.driver_id) is not null then
     raise exception 'A journey cannot start without a licensed driver and vehicle on record';
   end if;
   return new;
@@ -634,7 +632,7 @@ begin
   delete from public.driver_blocks where booking_id = b.id;
   if p_refund > 0 then update public.payments set status = 'refund_due', refund_pence = p_refund where id = v_pay.id; end if;
   perform public.note_change(p_actor, 'cancel', b.id, jsonb_build_object('refund_pence', p_refund, 'paid_pence', v_pay.amount_pence));
-  perform public.queue_email(b.id, 'cancelled_by_staff');
+  perform public.queue_email(b.id, 'cancelled_by_staff' || case when p_refund > 0 then ':' || v_pay.id else '' end);
   if b.driver_id is not null then perform public.queue_email(b.id, 'driver_removed:' || b.driver_id || ':cancelled'); end if;
   return 'cancelled';
 end $$;
@@ -866,15 +864,18 @@ end $$;
 -- Starts or finishes a journey. The chauffeur does it, or the office if they cannot.
 create function public.move_journey(p_actor uuid, p_booking uuid, p_to text) returns text
 language plpgsql security definer set search_path = '' as $$
-declare b public.bookings;
+declare b public.bookings; v_driver uuid; v_problem text;
 begin
-  if (select role from public.user_roles where user_id = p_actor) = 'driver' then
-    if not exists (select 1 from public.bookings where id = p_booking and driver_id = public.require_driver(p_actor)) then return 'not_yours'; end if;
+  if (select role from public.user_roles where user_id = p_actor) = 'driver' then v_driver := public.require_driver(p_actor);
   else perform public.require_staff(p_actor); end if;
+  -- Lock first, then check whose it is: the office may be giving it to someone else right now.
   select * into b from public.bookings where id = p_booking for update;
+  if b.id is null or (v_driver is not null and b.driver_id is distinct from v_driver) then return 'not_yours'; end if;
   if b.status::text = p_to then return 'moved'; end if; -- pressed twice
   if p_to = 'in_progress' and b.status = 'assigned' then
     if b.pickup_at > now() + interval '12 hours' then return 'too_early'; end if;
+    v_problem := public.driver_problem(b, b.driver_id);
+    if v_problem is not null then return v_problem; end if;
   elsif not (p_to = 'completed' and b.status = 'in_progress') then return 'not_now'; end if;
   update public.bookings set status = p_to::public.booking_status where id = b.id;
   return 'moved';
@@ -926,6 +927,7 @@ language sql security definer set search_path = '' as $$
     from due where o.id = due.id returning o.id, o.booking_id, o.kind
   )
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'booking', public.customer_booking(booking_id),
+    'refund_pence', (select refund_pence from public.payments where id::text = split_part(kind, ':', 2)), -- this refund, not the booking's total
     'driver', (select jsonb_build_object('name', name, 'email', email) from public.drivers where kind like 'driver\_%' and id::text = split_part(kind, ':', 2)))), '[]') from claimed;
 $$;
 

@@ -27,7 +27,7 @@ export function liveView(b: CustomerBooking, backFromStripe: boolean): View {
         : { title: "The car is no longer held", done: 2, stopped: true, text: "The payment did not arrive in time, so the car was released." };
     case "cancelled":
       return { title: b.cancel_message || b.refund_pence ? "This journey is cancelled" : "This request is cancelled", done: 1, stopped: true,
-        text: ["No car will come.", b.refund_pence > 0 && `${money(b.refund_pence)} is being sent back to your card. Banks can take several days to show it.`].filter(Boolean).join(" ") };
+        text: ["No car will come.", b.refund_pence > 0 && `In total, ${money(b.refund_pence)} goes back to your card. Banks can take several days to show it.`].filter(Boolean).join(" ") };
     case "in_progress":
       return { title: "Your journey has started", done: 4, stopped: false, text: `${b.driver_name} is your chauffeur.` };
     case "completed":

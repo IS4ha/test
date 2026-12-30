@@ -29,11 +29,15 @@ export default async function StaffBookingPage({ params }: PageProps<"/staff/boo
     ["Partner earns", b.partner_share_pence === null ? "" : money(b.partner_share_pence)], ["On cancelling", b.cancel_message],
   ] : [];
   const paid = b.payments.find((p) => p.status === "paid")?.amount_pence ?? 0;
-  const problems: Record<string, string> = { not_this_car: "does not drive this car", driver_licence: "licence missing or ending", driver_busy: "busy or off", vehicle_licence: "car licence missing or ending", vehicle_insurance: "car insurance missing or ending" };
+  const problems: Record<string, string> = { not_this_car: "does not drive this car", not_active: "not active", driver_licence: "chauffeur licence missing or ending", driver_busy: "busy or off", vehicle_licence: "car licence missing or ending", vehicle_insurance: "car insurance missing or ending" };
+
+  const current = b.status === "assigned" ? b.drivers.find((d) => d.id === b.driver_id) : undefined;
+  const blocked = b.status === "assigned" && (current ? current.problem : "not_active");
 
   return (
     <StaffShell title={b.reference} role={staff.role}>
       <p className="text-xl text-gold">{statusNames[b.status]}</p>
+      {blocked && <p role="status" className="mt-4 border border-gold px-4 py-3">This journey cannot start: {b.driver_name}, {problems[blocked] ?? "not available"}. Fix that or change the chauffeur.</p>}
       <div className="mt-8 grid items-start gap-12 lg:grid-cols-2">
         <div className="min-w-0">
           <h2 className="text-2xl">Journey</h2>

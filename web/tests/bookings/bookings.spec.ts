@@ -376,7 +376,7 @@ test("the office cancels a paid booking and sends back part of the money", async
   expect((await state()).refunds[1]).toContain("amount=6025");
   await c.page.reload();
   await expect(c.page.getByRole("heading", { level: 1 })).toHaveText("This journey is cancelled");
-  await expect(c.page.getByText("£60.25 is being sent back")).toBeVisible();
+  await expect(c.page.getByText("In total, £60.25 goes back")).toBeVisible();
   await expect(c.page.getByText("The road is closed.")).toBeVisible();
 });
 

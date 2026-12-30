@@ -41,7 +41,7 @@ const staffRow = z.object({
 const staffBooking = customerBooking.omit({ can_pay: true, vehicle_category: true, link_until: true, payment_returned: true, refund_pence: true, registration: true }).extend({
   phone: z.string(), notes: z.string(), extras: z.array(z.string()), created_at: moment,
   busy_until: moment.nullable(), return_busy_until: moment.nullable(),
-  drivers: z.array(z.object({ id: z.string(), name: z.string(), problem: z.string().nullable() })), partner_share_pence: z.number().nullable(),
+  drivers: z.array(z.object({ id: z.string(), name: z.string(), problem: z.string().nullable() })), driver_id: z.string().nullable(), partner_share_pence: z.number().nullable(),
   events: z.array(z.object({ to: status, at: moment, by_staff: z.boolean() })),
   payments: z.array(z.object({ status: paymentStatus, amount_pence: z.number(), refund_pence: z.number().nullable(), at: moment })),
 });
@@ -120,12 +120,12 @@ export const db = {
 
   driverJobs: async (user: string) => z.array(job).parse(await call("driver_jobs", { p_actor: user })),
   moveJourney: async (user: string, id: string, to: "in_progress" | "completed") =>
-    z.enum(["moved", "not_yours", "too_early", "not_now"]).parse(await call("move_journey", { p_actor: user, p_booking: id, p_to: to })),
+    z.string().parse(await call("move_journey", { p_actor: user, p_booking: id, p_to: to })),
   partnerView: async (user: string) => partnerView.parse(await call("partner_view", { p_actor: user })),
   bookingsFor: async (email: string) => z.array(customerBooking).parse(await call("customer_bookings", { p_email: email })),
   refundsToMake: async () => z.array(z.object({ payment_id: z.string(), payment_intent: z.string(), refund_pence: z.number() })).parse(await call("refunds_to_make", {})),
 
   expireOffers: async () => z.number().parse(await call("expire_offers", {})),
-  claimEmails: async (limit: number) => z.array(z.object({ id: z.string(), kind: z.string(), booking: customerBooking, driver: z.object({ name: z.string(), email: z.string() }).nullable() })).parse(await call("claim_emails", { p_limit: limit })),
+  claimEmails: async (limit: number) => z.array(z.object({ id: z.string(), kind: z.string(), booking: customerBooking, refund_pence: z.number().nullable(), driver: z.object({ name: z.string(), email: z.string() }).nullable() })).parse(await call("claim_emails", { p_limit: limit })),
   finishEmail: async (id: string, error: string | null) => void (await call("finish_email", { p_email: id, p_error: error })),
 };

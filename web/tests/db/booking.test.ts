@@ -303,6 +303,36 @@ describe("chauffeurs", () => {
     expect(await assign(id, driver)).toBe(problem);
     expect(await status(id)).toBe("confirmed");
   });
+  it.each([
+    ["driver_licence", "update public.drivers set licence_expires = '2030-05-31' where id = '$d'"],
+    ["driver_licence", "update public.drivers set licence_expires = null where id = '$d'"],
+    ["vehicle_licence", "update public.vehicles set licence_expires = '2030-05-31' where id = '$v'"],
+    ["vehicle_insurance", "update public.vehicles set insurance_expires = '2030-05-31' where id = '$v'"],
+  ])("cannot start once assigned if this changes: %s", async (problem, change) => {
+    const driver = await chauffeur();
+    const id = await booked();
+    await assign(id, driver);
+    await sql`update public.bookings set pickup_at = now() + interval '1 hour' where id = ${id}`;
+    await sql.unsafe(change.replace("$d", driver).replace("$v", car));
+    expect(await move(id, "in_progress")).toBe(problem);
+    await expect(sql`update public.bookings set status = 'in_progress' where id = ${id}`).rejects.toThrow("licensed driver");
+    expect(await status(id)).toBe("assigned");
+  });
+  it("cannot start a journey the office is giving to someone else at that moment", async () => {
+    const [a, b] = [await chauffeur(), await chauffeur()];
+    const userA = await login("driver", a);
+    const id = await booked();
+    await assign(id, a);
+    await sql`update public.bookings set pickup_at = now() + interval '1 hour' where id = ${id}`;
+    let start!: Promise<string>;
+    await sql.begin(async (tx) => {
+      await tx`select public.staff_assign(${dispatcher}, ${id}, ${b})`;
+      start = move(id, "in_progress", userA);
+      await expect.poll(() => one<number>(sql`select count(*)::int from pg_stat_activity where wait_event_type = 'Lock' and query like '%move_journey%'`)).toBe(1);
+    });
+    expect(await start).toBe("not_yours");
+    expect(await status(id)).toBe("assigned");
+  });
   it("cannot be sent before the customer has paid", async () => {
     const id = await request();
     await offer(id);
@@ -371,6 +401,16 @@ describe("chauffeurs", () => {
       expect(await one(sql`select public.customer_booking(${id})`)).toMatchObject({ status: "cancelled", refund_pence: 4000, cancel_message: "Sorry" });
       expect(await offer(await request())).toBe("offered");
       expect(await sql`select 1 from public.driver_blocks where driver_id = ${driver}`).toHaveLength(0);
+    });
+    it("each refund email names its own amount", async () => {
+      const id = await booked();
+      const twice = await pay(id);
+      await cancel(id, 4000);
+      await sql`select public.record_refund(${twice.payment_id}, 're_1', 'succeeded')`;
+      await sql`update public.outbox set sent_at = now() where booking_id <> ${id}`;
+      const emails = await one<{ kind: string; refund_pence: number | null }[]>(sql`select public.claim_emails(50)`);
+      const amount = (kind: string) => emails.find((e) => e.kind.startsWith(kind))?.refund_pence;
+      expect([amount("refunded:"), amount("cancelled_by_staff:"), amount("confirmed")]).toEqual([10000, 4000, null]);
     });
     it("can give nothing back, and an unpaid offer can be withdrawn", async () => {
       const id = await booked();
