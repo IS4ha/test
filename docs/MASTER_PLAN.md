@@ -22,7 +22,7 @@ These come from research on 30 December 2026. They are not legal advice: confirm
 | Decision | Recommendation | Why |
 | --- | --- | --- |
 | Design direction | Approve "headlights in the dark" | It is distinct, and it works before real photography exists |
-| Taking bookings at launch | Request first, confirmed by a person; instant booking later, per vehicle | Partner cars are not under our control, and a wrong confirmation costs more than a short wait |
+| Taking bookings at launch | **Approved 30 December 2026:** request first, confirmed by a person, then pay; instant booking later, per vehicle | Partner cars are not under our control, and a wrong confirmation costs more than a short wait |
 | Payment | Deposit when the booking is confirmed, balance before the journey, amounts set in the dashboard | Protects both sides, and nothing is charged for a car we cannot supply |
 | Maps | Google Maps Platform | Strong UK address and airport search. Paid by use, so set a budget cap |
 | Operating area | One licensing area first | Each area has its own rules |
@@ -41,8 +41,8 @@ Company name and number, address, phone and email, operating area, operator lice
 | 21st.dev | Search works. The free plan allows 2 component copies a day |
 | UI/UX Pro Max | Works. Its type suggestion (Bodoni Moda) was used; its palette was not, because the brief sets one |
 | Playwright | Works in Chromium. Real iPhone Safari needs a physical iPhone |
-| Codex | Cannot run in cloud threads. Can review pull requests on GitHub once the owner turns it on |
+| Codex | Cannot run in cloud threads. Reviews pull requests on GitHub: switched on, and it reviewed the first version of this plan with no serious findings |
 
 ## How Codex takes part
 
-The brief asks for `/codex:` commands inside Claude Code. Those work only on the owner's own computer. Instead Codex reviews every pull request on GitHub, following the "Code Review Rules" in `AGENTS.md`. [OpenAI's guide](https://learn.chatgpt.com/docs/third-party/github.md) says these reviews flag only the two most serious levels of problem, so Claude still reviews and tests everything itself. Until Codex reviews are on, no independent review has happened, and pull requests must say so.
+The brief asks for `/codex:` commands inside Claude Code. Those work only on the owner's own computer. Instead Codex reviews every pull request on GitHub, following the "Code Review Rules" in `AGENTS.md`. [OpenAI's guide](https://learn.chatgpt.com/docs/third-party/github.md) says these reviews flag only the two most serious levels of problem, so Claude still reviews and tests everything itself. Codex reviews a pull request when it opens, not after later pushes, so comment `@codex review` after significant changes.

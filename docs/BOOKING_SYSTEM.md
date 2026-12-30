@@ -20,7 +20,7 @@ draft -> requested -> awaiting_payment -> confirmed -> assigned -> in_progress -
           declined        expired         cancelled    cancelled
 ```
 
-- **Request mode (launch default):** the customer sends a request and pays nothing. Staff check the car and driver, accept, and the customer receives a payment link. The vehicle is held for a time set in the dashboard.
+- **Request mode (launch default, approved by the owner):** the customer sends a request and pays nothing. Staff check the car and driver, accept, and the customer receives a payment link. The vehicle is held for a time set in the dashboard.
 - **Instant mode (per vehicle, later):** the vehicle is held during checkout, then confirmed by payment. The hold lasts longer than the Stripe session, whose expiry is set to match.
 - Only verified payment moves a booking to `confirmed`. The return page from Stripe never does.
 - If payment arrives after the hold was lost, the system tries to take the slot again. If it cannot, it refunds in full, alerts staff and tells the customer. It never shows a false confirmation.

@@ -22,4 +22,4 @@ The visual website could be shown publicly after phase 3 with an enquiry form. C
 
 - Rename the default branch to `main` (owner, in GitHub settings), then require a pull request and passing checks.
 - Feature branches go directly into `main`. A separate development branch is not needed while previews exist for each pull request.
-- Turn on Codex automatic review.
+- Codex automatic review is on.
