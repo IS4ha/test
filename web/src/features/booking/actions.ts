@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { config } from "@/server/config";
 import { db } from "@/server/db";
-import { runJobs } from "@/server/emails";
+import { runJobs } from "@/server/jobs";
 import { allowVisitor, guestBooking, openBooking } from "@/server/guest";
 import { fingerprint } from "@/server/links";
 import { paymentPage } from "@/server/payments";
@@ -22,7 +22,7 @@ export async function sendRequest(draft: unknown, key: unknown): Promise<SendRes
   if ("errors" in read) return { errors: read.errors, message: "Please check your answers. Something needs changing before we can send this." };
   let reference: string;
   try {
-    const allowed = (await allowVisitor("request", 8, 3600)) && (await db.allow(`email:${fingerprint(read.row.email, linkSecret)}`, 5, 3600));
+    const allowed = (await allowVisitor("request", 8, 3600)) && (await db.allow(`email:${fingerprint(read.row.email.toLowerCase(), linkSecret)}`, 5, 3600));
     if (!allowed) return { message: "That is a lot of requests in a short time. Please wait an hour, or contact us." };
     const saved = await db.submit(read.row);
     await openBooking(saved.id, saved.reference, saved.link_until);

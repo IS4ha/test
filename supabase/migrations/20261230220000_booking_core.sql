@@ -8,19 +8,14 @@
 create extension if not exists btree_gist with schema extensions;
 set search_path = public, extensions;
 
-create type public.staff_role as enum ('dispatcher', 'admin');
+-- Office staff are dispatchers and administrators. Chauffeurs and partners see only their own work.
+create type public.app_role as enum ('driver', 'partner', 'dispatcher', 'admin');
 create type public.booking_status as enum (
   'requested', 'awaiting_payment', 'confirmed', 'assigned', 'in_progress',
   'completed', 'declined', 'expired', 'cancelled'
 );
 
 -- ---------------------------------------------------------------- tables
-
-create table public.user_roles (
-  user_id uuid primary key references auth.users (id) on delete cascade,
-  role public.staff_role not null,
-  created_at timestamptz not null default now()
-);
 
 create table public.settings (
   only_row boolean primary key default true check (only_row),
@@ -29,18 +24,62 @@ create table public.settings (
 );
 insert into public.settings default values;
 
+create table public.partners (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(btrim(name)) between 2 and 100),
+  -- The part of each journey's price that goes to the partner, in hundredths of a percent.
+  share_bp integer not null check (share_bp between 0 and 10000),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.drivers (
+  id uuid primary key default gen_random_uuid(),
+  partner_id uuid references public.partners (id), -- empty for the company's own chauffeurs
+  name text not null check (length(btrim(name)) between 2 and 100),
+  phone text not null check (length(phone) between 10 and 30),
+  email text not null check (length(email) between 3 and 254),
+  licence_number text check (length(licence_number) <= 50), -- private hire driver licence
+  licence_expires date,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.user_roles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  role public.app_role not null,
+  driver_id uuid unique references public.drivers (id),
+  partner_id uuid references public.partners (id),
+  created_at timestamptz not null default now(),
+  check ((role = 'driver') = (driver_id is not null)),
+  check ((role = 'partner') = (partner_id is not null))
+);
+
 create table public.vehicles (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(btrim(name)) between 2 and 100),
   category text not null check (category in ('supercars', 'luxury-suvs', 'luxury-saloons')),
   passengers integer not null check (passengers between 1 and 8), -- after the driver
   cases integer not null check (cases between 0 and 12),
+  partner_id uuid references public.partners (id), -- empty for the company's own cars
+  registration text check (length(registration) <= 12),
   licence_number text check (length(licence_number) <= 50),
+  licence_expires date,
+  insurance_expires date,
   status text not null default 'draft' check (status in ('draft', 'published', 'retired')),
   is_demo boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create table public.driver_vehicles (
+  driver_id uuid not null references public.drivers (id),
+  vehicle_id uuid not null references public.vehicles (id),
+  primary key (driver_id, vehicle_id)
+);
+create index driver_vehicles_by_vehicle on public.driver_vehicles (vehicle_id);
 
 create table public.bookings (
   id uuid primary key default gen_random_uuid(),
@@ -72,6 +111,11 @@ create table public.bookings (
   return_busy_until timestamptz check (return_busy_until > return_at),
   offer_expires_at timestamptz,
   staff_message text not null default '' check (length(staff_message) <= 1000),
+  cancel_message text not null default '' check (length(cancel_message) <= 1000),
+  -- The chauffeur, and what a partner earns: fixed when assigned, so later changes do not alter it
+  driver_id uuid references public.drivers (id),
+  partner_id uuid references public.partners (id),
+  partner_share_pence integer check (partner_share_pence between 0 and total_pence),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (journey_type = 'hourly' or destination is not null),
@@ -81,6 +125,9 @@ create table public.bookings (
 );
 create index bookings_by_status on public.bookings (status, pickup_at);
 create index bookings_by_vehicle on public.bookings (vehicle_id);
+create index bookings_by_driver on public.bookings (driver_id);
+create index bookings_by_partner on public.bookings (partner_id);
+create index bookings_by_email on public.bookings (lower(email));
 
 create table public.booking_events (
   id bigint generated always as identity primary key,
@@ -99,12 +146,33 @@ create table public.vehicle_blocks (
   kind text not null check (kind in ('hold', 'booking', 'unavailable')),
   during tstzrange not null check (not isempty(during)),
   held_until timestamptz,
+  note text not null default '' check (length(note) <= 200),
   check ((kind = 'hold') = (held_until is not null)),
   check (kind = 'unavailable' or booking_id is not null),
   -- The rule that makes a double booking impossible, whatever the website does.
   constraint vehicle_blocks_no_overlap exclude using gist (vehicle_id with =, during with &&)
 );
 create index vehicle_blocks_by_booking on public.vehicle_blocks (booking_id);
+
+create table public.driver_blocks (
+  id uuid primary key default gen_random_uuid(),
+  driver_id uuid not null references public.drivers (id),
+  booking_id uuid references public.bookings (id), -- empty for time off
+  during tstzrange not null check (not isempty(during)),
+  note text not null default '' check (length(note) <= 200),
+  constraint driver_blocks_no_overlap exclude using gist (driver_id with =, during with &&)
+);
+create index driver_blocks_by_booking on public.driver_blocks (booking_id);
+
+-- Who changed what. Added to, never rewritten.
+create table public.audit_log (
+  id bigint generated always as identity primary key,
+  actor uuid not null,
+  action text not null,
+  subject uuid,
+  details jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
 
 create table public.payments (
   id uuid primary key default gen_random_uuid(),
@@ -114,9 +182,11 @@ create table public.payments (
   amount_pence integer not null check (amount_pence > 0),
   currency text not null,
   status text not null check (status in ('paid', 'refund_due', 'refunded', 'refund_failed')),
+  refund_pence integer check (refund_pence between 1 and amount_pence),
   refund_id text, -- set while still refund_due when Stripe has accepted the refund but not finished it
   created_at timestamptz not null default now(),
   check (status not in ('refunded', 'refund_failed') or refund_id is not null),
+  check ((status = 'paid') = (refund_pence is null)),
   check (status <> 'paid' or refund_id is null)
 );
 create index payments_by_booking on public.payments (booking_id);
@@ -145,6 +215,11 @@ create table public.rate_limits (
 
 alter table public.user_roles enable row level security;
 alter table public.settings enable row level security;
+alter table public.partners enable row level security;
+alter table public.drivers enable row level security;
+alter table public.driver_vehicles enable row level security;
+alter table public.driver_blocks enable row level security;
+alter table public.audit_log enable row level security;
 alter table public.vehicles enable row level security;
 alter table public.bookings enable row level security;
 alter table public.booking_events enable row level security;
@@ -185,6 +260,12 @@ begin
     select 1 from public.payments p where p.booking_id = new.id and p.status = 'paid') then
     raise exception 'A booking cannot be confirmed before it is paid';
   end if;
+  -- Councils want these on record before a journey starts.
+  if new.status = 'in_progress' and not exists (
+    select 1 from public.drivers d, public.vehicles v where d.id = new.driver_id and v.id = new.vehicle_id
+      and d.licence_number is not null and v.licence_number is not null) then
+    raise exception 'A journey cannot start without a licensed driver and vehicle on record';
+  end if;
   return new;
 end $$;
 create trigger guard_booking before update on public.bookings for each row execute function public.guard_booking();
@@ -209,19 +290,31 @@ begin
   raise exception '% rows are kept, not removed or rewritten', tg_table_name;
 end $$;
 create trigger keep_bookings before delete on public.bookings for each row execute function public.refuse_change();
+create trigger keep_audit before update or delete on public.audit_log for each row execute function public.refuse_change();
 create trigger keep_events before update or delete on public.booking_events for each row execute function public.refuse_change();
 
 -- ---------------------------------------------------------------- helpers
 
-create function public.require_staff(p_actor uuid) returns public.staff_role
+create function public.require_staff(p_actor uuid) returns public.app_role
 language plpgsql security definer set search_path = '' as $$
-declare v_role public.staff_role;
+declare v_role public.app_role;
 begin
-  select role into v_role from public.user_roles where user_id = p_actor;
+  select role into v_role from public.user_roles where user_id = p_actor and role in ('dispatcher', 'admin');
   if v_role is null then raise exception 'Not a staff member' using errcode = '42501'; end if;
   perform set_config('app.actor', p_actor::text, true);
   return v_role;
 end $$;
+
+create function public.require_admin(p_actor uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if public.require_staff(p_actor) <> 'admin' then raise exception 'Not an administrator' using errcode = '42501'; end if;
+end $$;
+
+create function public.note_change(p_actor uuid, p_action text, p_subject uuid, p_details jsonb default '{}') returns void
+language sql security definer set search_path = '' as $$
+  insert into public.audit_log (actor, action, subject, details) values (p_actor, p_action, p_subject, p_details);
+$$;
 
 create function public.queue_email(p_booking uuid, p_kind text) returns void
 language sql security definer set search_path = '' as $$
@@ -323,10 +416,20 @@ language sql stable security definer set search_path = '' as $$
     'passengers', b.passengers, 'luggage', b.luggage, 'vehicle_choice', b.vehicle_choice,
     'vehicle_name', v.name, 'vehicle_category', v.category,
     'total_pence', b.total_pence, 'deposit_pence', b.deposit_pence, 'offer_expires_at', b.offer_expires_at,
+    'driver_name', case when b.status in ('assigned', 'in_progress', 'completed') then d.name end,
+    'registration', case when b.status in ('assigned', 'in_progress', 'completed') then v.registration end,
+    'refund_pence', (select coalesce(sum(p.refund_pence), 0) from public.payments p where p.booking_id = b.id and p.status <> 'paid'),
     'payment_returned', exists (select 1 from public.payments p where p.booking_id = b.id and p.status <> 'paid'),
-    'staff_message', b.staff_message, 'email', b.email, 'name', b.name,
+    'staff_message', b.staff_message, 'cancel_message', b.cancel_message, 'email', b.email, 'name', b.name,
     'link_until', coalesce(b.return_at, b.pickup_at) + interval '30 days')
-  from public.bookings b left join public.vehicles v on v.id = b.vehicle_id where b.id = p_booking;
+  from public.bookings b left join public.vehicles v on v.id = b.vehicle_id left join public.drivers d on d.id = b.driver_id where b.id = p_booking;
+$$;
+
+-- Every booking made with one email address. The website checks first that the visitor owns it.
+create function public.customer_bookings(p_email text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(public.customer_booking(x.id) order by x.pickup_at desc), '[]') from (
+    select id, pickup_at from public.bookings where lower(email) = lower(p_email) order by pickup_at desc limit 100) x;
 $$;
 
 create function public.customer_cancel(p_booking uuid) returns text
@@ -385,13 +488,20 @@ begin
       end;
     end if;
     if not v_ok then
-      insert into public.payments (booking_id, checkout_session, payment_intent, amount_pence, currency, status)
-        values (b.id, p_session, p_intent, p_amount, p_currency, 'refund_due') returning * into v_pay;
+      insert into public.payments (booking_id, checkout_session, payment_intent, amount_pence, currency, status, refund_pence)
+        values (b.id, p_session, p_intent, p_amount, p_currency, 'refund_due', p_amount) returning * into v_pay;
       perform public.queue_email(b.id, 'staff_refund_due:' || v_pay.id);
     end if;
   end if;
-  return jsonb_build_object('payment_id', v_pay.id, 'status', v_pay.status, 'payment_intent', v_pay.payment_intent, 'refund_id', v_pay.refund_id);
+  return jsonb_build_object('payment_id', v_pay.id, 'status', v_pay.status);
 end $$;
+
+-- Money owed back that Stripe has not been asked for yet. The website asks, and asks again until it answers.
+create function public.refunds_to_make() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('payment_id', id, 'payment_intent', payment_intent, 'refund_pence', refund_pence)), '[]')
+  from (select * from public.payments where status = 'refund_due' and refund_id is null order by created_at limit 20) p;
+$$;
 
 -- What Stripe last said about a refund. The customer is told only once it has gone through.
 -- A refund can fail even after it succeeded, so a failure always wins and staff are told.
@@ -431,14 +541,40 @@ begin
     order by (b.status = 'requested') desc, b.pickup_at limit 200) x);
 end $$;
 
+-- Why a chauffeur cannot take a booking, or null when they can.
+create function public.driver_problem(b public.bookings, p_driver uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare d public.drivers; v public.vehicles;
+  v_last date := (greatest(b.busy_until, b.return_busy_until) at time zone 'Europe/London')::date;
+begin
+  select * into d from public.drivers where id = p_driver;
+  select * into v from public.vehicles where id = b.vehicle_id;
+  return case
+    when d.id is null or not d.active then 'not_active'
+    when v.licence_number is null or v.licence_expires is null or v.licence_expires < v_last then 'vehicle_licence'
+    when v.insurance_expires is null or v.insurance_expires < v_last then 'vehicle_insurance'
+    when not exists (select 1 from public.driver_vehicles x where x.driver_id = d.id and x.vehicle_id = v.id) then 'not_this_car'
+    when d.licence_number is null or d.licence_expires is null or d.licence_expires < v_last then 'driver_licence'
+    when exists (select 1 from public.driver_blocks k join public.vehicle_blocks j on j.booking_id = b.id and j.during && k.during
+      where k.driver_id = d.id and k.booking_id is distinct from b.id) then 'driver_busy' end;
+end $$;
+
+create function public.driver_choices(b public.bookings) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name, 'problem', public.driver_problem(b, d.id)) order by d.name), '[]')
+  from public.drivers d where d.active;
+$$;
+
 create function public.staff_booking(p_actor uuid, p_booking uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform public.require_staff(p_actor);
   return (select to_jsonb(b) - 'request_key' || jsonb_build_object(
     'vehicle_name', (select name from public.vehicles where id = b.vehicle_id),
+    'driver_name', (select name from public.drivers where id = b.driver_id),
+    'drivers', case when b.status in ('confirmed', 'assigned') then public.driver_choices(b) else '[]' end,
     'events', (select coalesce(jsonb_agg(jsonb_build_object('to', e.to_status, 'at', e.created_at, 'by_staff', e.actor is not null) order by e.id), '[]') from public.booking_events e where e.booking_id = b.id),
-    'payments', (select coalesce(jsonb_agg(jsonb_build_object('status', p.status, 'amount_pence', p.amount_pence, 'at', p.created_at) order by p.created_at), '[]') from public.payments p where p.booking_id = b.id))
+    'payments', (select coalesce(jsonb_agg(jsonb_build_object('status', p.status, 'amount_pence', p.amount_pence, 'refund_pence', p.refund_pence, 'at', p.created_at) order by p.created_at), '[]') from public.payments p where p.booking_id = b.id))
   from public.bookings b where b.id = p_booking);
 end $$;
 
@@ -467,6 +603,7 @@ begin
     perform public.place_blocks(b, 'hold', v_until);
   exception when exclusion_violation then return 'vehicle_busy';
   end;
+  perform public.note_change(p_actor, 'offer', b.id, jsonb_build_object('vehicle', v.name, 'total_pence', p_total, 'deposit_pence', p_deposit));
   perform public.queue_email(b.id, 'offer_ready');
   return 'offered';
 end $$;
@@ -477,15 +614,197 @@ begin
   perform public.require_staff(p_actor);
   update public.bookings set status = 'declined', staff_message = coalesce(p_message, '') where id = p_booking and status = 'requested';
   if not found then return 'already_answered'; end if;
+  perform public.note_change(p_actor, 'decline', p_booking);
   perform public.queue_email(p_booking, 'declined');
   return 'declined';
+end $$;
+
+-- Withdraws an offer or cancels a paid booking. Staff decide the refund: the website has no cancellation rule of its own.
+create function public.staff_cancel(p_actor uuid, p_booking uuid, p_refund integer, p_message text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare b public.bookings; v_pay public.payments;
+begin
+  perform public.require_staff(p_actor);
+  select * into b from public.bookings where id = p_booking for update;
+  if b.id is null or b.status not in ('awaiting_payment', 'confirmed', 'assigned') then return 'too_late'; end if;
+  select * into v_pay from public.payments where booking_id = b.id and status = 'paid' for update;
+  if p_refund is null or p_refund < 0 or p_refund > coalesce(v_pay.amount_pence, 0) then return 'bad_refund'; end if;
+  update public.bookings set status = 'cancelled', cancel_message = coalesce(p_message, '') where id = b.id;
+  delete from public.vehicle_blocks where booking_id = b.id;
+  delete from public.driver_blocks where booking_id = b.id;
+  if p_refund > 0 then update public.payments set status = 'refund_due', refund_pence = p_refund where id = v_pay.id; end if;
+  perform public.note_change(p_actor, 'cancel', b.id, jsonb_build_object('refund_pence', p_refund, 'paid_pence', v_pay.amount_pence));
+  perform public.queue_email(b.id, 'cancelled_by_staff');
+  if b.driver_id is not null then perform public.queue_email(b.id, 'driver_removed:' || b.driver_id || ':cancelled'); end if;
+  return 'cancelled';
+end $$;
+
+create function public.staff_assign(p_actor uuid, p_booking uuid, p_driver uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare b public.bookings; v_problem text; v_partner public.partners; v_turn bigint;
+begin
+  perform public.require_staff(p_actor);
+  select * into b from public.bookings where id = p_booking for update;
+  if b.id is null or b.status not in ('confirmed', 'assigned') then return 'not_ready'; end if;
+  if b.driver_id = p_driver then return 'assigned'; end if;
+  perform 1 from public.drivers where id = p_driver for update;
+  v_problem := public.driver_problem(b, p_driver);
+  if v_problem is not null then return v_problem; end if;
+  begin
+    delete from public.driver_blocks where booking_id = b.id;
+    insert into public.driver_blocks (driver_id, booking_id, during)
+      select p_driver, b.id, during from public.vehicle_blocks where booking_id = b.id;
+  exception when exclusion_violation then return 'driver_busy'; -- the old times come back too
+  end;
+  select p.* into v_partner from public.partners p join public.vehicles v on v.partner_id = p.id where v.id = b.vehicle_id;
+  update public.bookings set status = 'assigned', driver_id = p_driver, partner_id = v_partner.id,
+    partner_share_pence = case when v_partner.id is not null then round(b.total_pence::numeric * v_partner.share_bp / 10000) end
+    where id = b.id;
+  perform public.note_change(p_actor, 'assign', b.id, jsonb_build_object('driver', p_driver));
+  -- The number keeps these emails apart when a booking moves from one chauffeur to another and back.
+  select max(id) into v_turn from public.audit_log;
+  if b.driver_id is not null then perform public.queue_email(b.id, 'driver_removed:' || b.driver_id || ':' || v_turn); end if;
+  perform public.queue_email(b.id, 'driver_job:' || p_driver || ':' || v_turn);
+  perform public.queue_email(b.id, 'chauffeur_assigned:' || p_driver || ':' || v_turn);
+  return 'assigned';
+end $$;
+
+-- Keeps a car or chauffeur free of work, for servicing or time off.
+create function public.staff_block(p_actor uuid, p_kind text, p_id uuid, p_from timestamptz, p_until timestamptz, p_note text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_staff(p_actor);
+  if p_until <= p_from or p_until > p_from + interval '1 year' then return 'bad_times'; end if;
+  begin
+    if p_kind = 'vehicle' then
+      perform 1 from public.vehicles where id = p_id for update;
+      delete from public.vehicle_blocks where vehicle_id = p_id and kind = 'hold' and held_until <= now();
+      insert into public.vehicle_blocks (vehicle_id, kind, during, note) values (p_id, 'unavailable', tstzrange(p_from, p_until), coalesce(p_note, ''));
+    elsif p_kind = 'driver' then
+      insert into public.driver_blocks (driver_id, during, note) values (p_id, tstzrange(p_from, p_until), coalesce(p_note, ''));
+    else raise exception 'Unknown kind'; end if;
+  exception when exclusion_violation then return 'busy';
+  end;
+  perform public.note_change(p_actor, 'block', p_id, jsonb_build_object('from', p_from, 'until', p_until));
+  return 'blocked';
+end $$;
+
+-- Removes time off or servicing. Never touches a booking's own time.
+create function public.staff_unblock(p_actor uuid, p_block uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_subject uuid;
+begin
+  perform public.require_staff(p_actor);
+  delete from public.vehicle_blocks where id = p_block and kind = 'unavailable' returning vehicle_id into v_subject;
+  if v_subject is null then delete from public.driver_blocks where id = p_block and booking_id is null returning driver_id into v_subject; end if;
+  if v_subject is not null then perform public.note_change(p_actor, 'unblock', v_subject); end if;
+end $$;
+
+create function public.staff_drivers(p_actor uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_staff(p_actor);
+  return (select coalesce(jsonb_agg(to_jsonb(d) || jsonb_build_object(
+    'partner_name', (select name from public.partners where id = d.partner_id),
+    'can_sign_in', exists (select 1 from public.user_roles where driver_id = d.id),
+    'vehicles', (select coalesce(jsonb_agg(vehicle_id), '[]') from public.driver_vehicles where driver_id = d.id),
+    'blocks', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'from', lower(during), 'until', upper(during), 'note', note) order by during), '[]')
+      from public.driver_blocks where driver_id = d.id and booking_id is null and upper(during) > now()))
+    order by d.active desc, d.name), '[]') from public.drivers d);
+end $$;
+
+create function public.admin_save_driver(p_actor uuid, p_driver jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := (p_driver->>'id')::uuid; r public.drivers;
+begin
+  perform public.require_admin(p_actor);
+  r := jsonb_populate_record(null::public.drivers, p_driver);
+  if v_id is null then
+    insert into public.drivers (partner_id, name, phone, email, licence_number, licence_expires, active)
+      values (r.partner_id, r.name, r.phone, r.email, nullif(r.licence_number, ''), r.licence_expires, r.active) returning id into v_id;
+  else
+    perform 1 from public.drivers where id = v_id for update;
+    if not r.active and exists (select 1 from public.bookings where driver_id = v_id and status in ('assigned', 'in_progress')) then return 'in_use'; end if;
+    update public.drivers set partner_id = r.partner_id, name = r.name, phone = r.phone, email = r.email, licence_number = nullif(r.licence_number, ''),
+      licence_expires = r.licence_expires, active = r.active, updated_at = now() where id = v_id;
+    if not found then return 'not_found'; end if;
+  end if;
+  delete from public.driver_vehicles where driver_id = v_id;
+  insert into public.driver_vehicles (driver_id, vehicle_id) select distinct v_id, x::uuid from jsonb_array_elements_text(p_driver->'vehicles') x;
+  perform public.note_change(p_actor, 'save_driver', v_id);
+  return 'saved';
+end $$;
+
+create function public.staff_partners(p_actor uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_staff(p_actor);
+  return (select coalesce(jsonb_agg(to_jsonb(p) order by p.name), '[]') from public.partners p);
+end $$;
+
+create function public.admin_save_partner(p_actor uuid, p_partner jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := (p_partner->>'id')::uuid;
+begin
+  perform public.require_admin(p_actor);
+  if v_id is null then
+    insert into public.partners (name, share_bp, active) values (p_partner->>'name', (p_partner->>'share_bp')::int, (p_partner->>'active')::boolean) returning id into v_id;
+  else
+    update public.partners set name = p_partner->>'name', share_bp = (p_partner->>'share_bp')::int, active = (p_partner->>'active')::boolean, updated_at = now() where id = v_id;
+    if not found then return 'not_found'; end if;
+  end if;
+  perform public.note_change(p_actor, 'save_partner', v_id, jsonb_build_object('share_bp', (p_partner->>'share_bp')::int));
+  return 'saved';
+end $$;
+
+create function public.admin_people(p_actor uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin(p_actor);
+  return (select coalesce(jsonb_agg(jsonb_build_object('user_id', r.user_id, 'email', u.email, 'role', r.role,
+    'works_as', coalesce((select name from public.drivers where id = r.driver_id), (select name from public.partners where id = r.partner_id))) order by r.role desc, u.email), '[]')
+    from public.user_roles r join auth.users u on u.id = r.user_id);
+end $$;
+
+-- Gives, changes or takes away a role. Nobody can change their own, so an administrator always remains.
+create function public.admin_set_role(p_actor uuid, p_user uuid, p_role text, p_link uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin(p_actor);
+  if p_user = p_actor then return 'yourself'; end if;
+  if p_role is null then delete from public.user_roles where user_id = p_user;
+  else
+    begin
+      insert into public.user_roles (user_id, role, driver_id, partner_id)
+        values (p_user, p_role::public.app_role, case when p_role = 'driver' then p_link end, case when p_role = 'partner' then p_link end)
+        on conflict (user_id) do update set role = excluded.role, driver_id = excluded.driver_id, partner_id = excluded.partner_id;
+    exception when unique_violation then return 'already_linked';
+    end;
+  end if;
+  perform public.note_change(p_actor, 'set_role', p_user, jsonb_build_object('role', p_role));
+  return 'saved';
+end $$;
+
+create function public.admin_history(p_actor uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin(p_actor);
+  return (select coalesce(jsonb_agg(x order by x.id desc), '[]') from (
+    select a.id, a.action, a.details, a.created_at as at, u.email as who,
+      coalesce((select reference from public.bookings where id = a.subject), (select name from public.vehicles where id = a.subject),
+        (select name from public.drivers where id = a.subject), (select name from public.partners where id = a.subject), (select email from auth.users where id = a.subject)) as subject
+    from public.audit_log a left join auth.users u on u.id = a.actor order by a.id desc limit 200) x);
 end $$;
 
 create function public.staff_vehicles(p_actor uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform public.require_staff(p_actor);
-  return (select coalesce(jsonb_agg(to_jsonb(v) order by v.status, v.name), '[]') from public.vehicles v);
+  return (select coalesce(jsonb_agg(to_jsonb(v) || jsonb_build_object(
+    'partner_name', (select name from public.partners where id = v.partner_id),
+    'blocks', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'from', lower(during), 'until', upper(during), 'note', note) order by during), '[]')
+      from public.vehicle_blocks where vehicle_id = v.id and kind = 'unavailable' and upper(during) > now()))
+    order by v.status, v.name), '[]') from public.vehicles v);
 end $$;
 
 create function public.staff_save_vehicle(p_actor uuid, p_vehicle jsonb) returns text
@@ -494,9 +813,10 @@ declare v_id uuid := (p_vehicle->>'id')::uuid;
 begin
   if public.require_staff(p_actor) <> 'admin' then return 'admin_only'; end if;
   if v_id is null then
-    insert into public.vehicles (name, category, passengers, cases, licence_number, status, is_demo)
+    insert into public.vehicles (name, category, passengers, cases, licence_number, status, is_demo, registration, licence_expires, insurance_expires, partner_id)
     values (p_vehicle->>'name', p_vehicle->>'category', (p_vehicle->>'passengers')::int, (p_vehicle->>'cases')::int,
-      nullif(p_vehicle->>'licence_number', ''), p_vehicle->>'status', (p_vehicle->>'is_demo')::boolean);
+      nullif(p_vehicle->>'licence_number', ''), p_vehicle->>'status', (p_vehicle->>'is_demo')::boolean,
+      nullif(p_vehicle->>'registration', ''), (p_vehicle->>'licence_expires')::date, (p_vehicle->>'insurance_expires')::date, (p_vehicle->>'partner_id')::uuid) returning id into v_id;
   else
     perform 1 from public.vehicles where id = v_id for update;
     -- A car someone is paying for, or has booked, cannot become an example, be withdrawn, or stop fitting them.
@@ -509,10 +829,71 @@ begin
     then return 'in_use'; end if;
     update public.vehicles set name = p_vehicle->>'name', category = p_vehicle->>'category', passengers = (p_vehicle->>'passengers')::int,
       cases = (p_vehicle->>'cases')::int, licence_number = nullif(p_vehicle->>'licence_number', ''), status = p_vehicle->>'status',
+      registration = nullif(p_vehicle->>'registration', ''), licence_expires = (p_vehicle->>'licence_expires')::date,
+      insurance_expires = (p_vehicle->>'insurance_expires')::date, partner_id = (p_vehicle->>'partner_id')::uuid,
       is_demo = (p_vehicle->>'is_demo')::boolean, updated_at = now() where id = v_id;
     if not found then return 'not_found'; end if;
   end if;
+  perform public.note_change(p_actor, 'save_vehicle', v_id);
   return 'saved';
+end $$;
+
+-- ---------------------------------------------------------------- chauffeurs and partners
+
+create function public.require_driver(p_actor uuid) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_driver uuid;
+begin
+  select r.driver_id into v_driver from public.user_roles r join public.drivers d on d.id = r.driver_id where r.user_id = p_actor and r.role = 'driver' and d.active;
+  if v_driver is null then raise exception 'Not a chauffeur' using errcode = '42501'; end if;
+  perform set_config('app.actor', p_actor::text, true);
+  return v_driver;
+end $$;
+
+-- A chauffeur's own journeys, from yesterday on. No prices and no email address.
+create function public.driver_jobs(p_actor uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_driver uuid := public.require_driver(p_actor);
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'reference', b.reference, 'status', b.status, 'journey_type', b.journey_type,
+    'pickup', b.pickup, 'stops', b.stops, 'destination', b.destination, 'pickup_at', b.pickup_at, 'hours', b.hours, 'return_at', b.return_at, 'flight', b.flight,
+    'passengers', b.passengers, 'luggage', b.luggage, 'extras', b.extras, 'notes', b.notes, 'name', b.name, 'phone', b.phone,
+    'vehicle_name', v.name, 'registration', v.registration) order by b.pickup_at), '[]')
+    from public.bookings b join public.vehicles v on v.id = b.vehicle_id
+    where b.driver_id = v_driver and (b.status in ('assigned', 'in_progress') or (b.status = 'completed' and greatest(b.busy_until, b.return_busy_until) > now() - interval '1 day')));
+end $$;
+
+-- Starts or finishes a journey. The chauffeur does it, or the office if they cannot.
+create function public.move_journey(p_actor uuid, p_booking uuid, p_to text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare b public.bookings;
+begin
+  if (select role from public.user_roles where user_id = p_actor) = 'driver' then
+    if not exists (select 1 from public.bookings where id = p_booking and driver_id = public.require_driver(p_actor)) then return 'not_yours'; end if;
+  else perform public.require_staff(p_actor); end if;
+  select * into b from public.bookings where id = p_booking for update;
+  if b.status::text = p_to then return 'moved'; end if; -- pressed twice
+  if p_to = 'in_progress' and b.status = 'assigned' then
+    if b.pickup_at > now() + interval '12 hours' then return 'too_early'; end if;
+  elsif not (p_to = 'completed' and b.status = 'in_progress') then return 'not_now'; end if;
+  update public.bookings set status = p_to::public.booking_status where id = b.id;
+  return 'moved';
+end $$;
+
+-- A partner's cars, their journeys and earnings. Nothing about the customer, not even an address.
+create function public.partner_view(p_actor uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p public.partners;
+begin
+  select x.* into p from public.user_roles r join public.partners x on x.id = r.partner_id where r.user_id = p_actor and r.role = 'partner' and x.active;
+  if p.id is null then raise exception 'Not a partner' using errcode = '42501'; end if;
+  return jsonb_build_object('name', p.name, 'share_bp', p.share_bp,
+    'vehicles', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'registration', registration, 'status', status, 'licence_expires', licence_expires, 'insurance_expires', insurance_expires) order by name), '[]')
+      from public.vehicles where partner_id = p.id and not is_demo),
+    'journeys', (select coalesce(jsonb_agg(jsonb_build_object('reference', b.reference, 'status', b.status, 'pickup_at', b.pickup_at, 'busy_until', greatest(b.busy_until, b.return_busy_until),
+        'vehicle_name', v.name, 'driver_name', (select name from public.drivers where id = b.driver_id), 'share_pence', b.partner_share_pence) order by b.pickup_at desc), '[]')
+      from public.bookings b join public.vehicles v on v.id = b.vehicle_id
+      where b.partner_id = p.id and b.status in ('assigned', 'in_progress', 'completed') and b.pickup_at > now() - interval '1 year'));
 end $$;
 
 -- ---------------------------------------------------------------- jobs
@@ -544,7 +925,8 @@ language sql security definer set search_path = '' as $$
     update public.outbox o set attempts = attempts + 1, next_try_at = now() + interval '5 minutes' * power(2, o.attempts)
     from due where o.id = due.id returning o.id, o.booking_id, o.kind
   )
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'booking', public.customer_booking(booking_id))), '[]') from claimed;
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'booking', public.customer_booking(booking_id),
+    'driver', (select jsonb_build_object('name', name, 'email', email) from public.drivers where kind like 'driver\_%' and id::text = split_part(kind, ':', 2)))), '[]') from claimed;
 $$;
 
 create function public.finish_email(p_email uuid, p_error text) returns void
@@ -563,5 +945,9 @@ grant execute on function
   public.staff_role_of(uuid), public.staff_bookings(uuid), public.staff_booking(uuid, uuid),
   public.staff_offer(uuid, uuid, uuid, integer, integer, timestamptz, timestamptz, integer, text),
   public.staff_decline(uuid, uuid, text), public.staff_vehicles(uuid), public.staff_save_vehicle(uuid, jsonb),
+  public.customer_bookings(text), public.refunds_to_make(), public.staff_cancel(uuid, uuid, integer, text), public.staff_assign(uuid, uuid, uuid),
+  public.staff_block(uuid, text, uuid, timestamptz, timestamptz, text), public.staff_unblock(uuid, uuid), public.staff_drivers(uuid), public.staff_partners(uuid),
+  public.admin_save_driver(uuid, jsonb), public.admin_save_partner(uuid, jsonb), public.admin_people(uuid), public.admin_set_role(uuid, uuid, text, uuid), public.admin_history(uuid),
+  public.driver_jobs(uuid), public.move_journey(uuid, uuid, text), public.partner_view(uuid),
   public.expire_offers(), public.claim_emails(integer), public.finish_email(uuid, text)
 to service_role;

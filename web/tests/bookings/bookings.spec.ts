@@ -114,6 +114,9 @@ test("an administrator adds a car, and an example car cannot be offered", async 
     await form.getByLabel("State").selectOption("published");
     await form.getByLabel("Passengers").fill("4");
     await form.getByLabel("Large cases").fill("4");
+    await form.getByLabel("Council vehicle licence number").fill("PH-TEST-1");
+    await form.getByLabel("Licence ends").fill(`${year + 1}-12-31`);
+    await form.getByLabel("Insurance ends").fill(`${year + 1}-12-31`);
     await form.getByLabel("Example only").setChecked(demo);
     await form.getByRole("button", { name: "Save" }).click();
     await expect(office.locator("li").filter({ hasText: name }).first()).toBeVisible();
@@ -190,9 +193,9 @@ test("two people cannot get the same car, and a late payment goes back", async (
   const [owed] = await sql(`select id, refund_id, status from public.payments where booking_id = '${a.id}'`);
   expect(owed!.status).toBe("refund_due");
   const refund = { id: owed!.refund_id, object: "refund", metadata: { payment_id: owed!.id } };
-  expect((await emailsTo("two@example.com")).some((e) => e.subject.includes("returned"))).toBe(false);
+  expect((await emailsTo("two@example.com")).some((e) => e.subject.includes("sent money back"))).toBe(false);
   expect(await tell("x", { ...refund, status: "succeeded" }, undefined, "refund.updated")).toBe(200);
-  await expect.poll(async () => (await emailsTo("two@example.com")).some((e) => e.subject.includes("returned"))).toBe(true);
+  await expect.poll(async () => (await emailsTo("two@example.com")).some((e) => e.subject.includes("sent money back"))).toBe(true);
   expect(await tell("x", { ...refund, status: "failed" }, undefined, "refund.failed")).toBe(200);
   await expect.poll(async () => (await emailsTo("staff@example.com")).some((e) => e.subject.includes("Refund failed"))).toBe(true);
   await b.page.reload();
@@ -232,6 +235,182 @@ test("a declined customer is told, with the message", async ({ browser }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("We cannot take this journey");
   await expect(page.getByText("We are closed that day.")).toBeVisible();
   await sound(page);
+});
+
+/** Opens the one-time link in an email, chooses a password and sets up the phone code. */
+async function accept(browser: Browser, email: string) {
+  await expect.poll(async () => (await emailsTo(email)).length).toBeGreaterThan(0);
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-real-ip": email } })).newPage();
+  const link = /http\S+/.exec((await emailsTo(email)).find((e) => e.subject.includes("work account"))!.text)![0];
+  await page.goto(link);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.locator("#password").fill("made-up-words-for-tests-1");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await page.getByRole("button", { name: "Set up two-step sign-in" }).click();
+  await page.getByLabel("6-number code").fill(code((await page.getByTestId("secret").textContent())!));
+  await page.getByRole("button", { name: "Continue" }).click();
+  // The link has been used, so it cannot open the account again.
+  const again = await (await browser.newContext({ extraHTTPHeaders: { "x-real-ip": `again-${email}` } })).newPage();
+  await again.goto(link);
+  await again.getByRole("button", { name: "Continue" }).click();
+  await expect(again.getByText("has been used or has ended")).toBeVisible();
+  return page;
+}
+
+test("a chauffeur and a partner join, and each sees only their own work", async ({ browser }) => {
+  test.setTimeout(120_000);
+  await office.goto("/staff/partners");
+  await office.locator("#new-name").fill("Test Partner");
+  await office.getByLabel("Their share").fill("72.5");
+  await office.getByRole("button", { name: "Save" }).click();
+  await expect(office.getByText("Earns 72.5%")).toBeVisible();
+  await sound(office);
+
+  await office.goto("/staff/vehicles");
+  const car = office.locator("li").filter({ hasText: "Test SUV" }).first();
+  await car.getByText("Change Test SUV").click();
+  await car.getByLabel("Owned by").selectOption({ label: "Test Partner" });
+  await car.getByLabel("Registration").fill("te57 car");
+  await car.getByRole("form", { name: "Change Test SUV" }).getByRole("button", { name: "Save" }).click();
+  await expect(office.getByText("from Test Partner")).toBeVisible();
+
+  await office.goto("/staff/chauffeurs");
+  const form = office.getByRole("form", { name: "Add a chauffeur" });
+  await form.getByLabel("Name customers will see").fill("Test Chauffeur");
+  await form.getByLabel("Phone").fill("029 2000 0001");
+  await form.getByLabel("Email").fill("chauffeur@example.com");
+  await form.getByLabel("Council driver licence number").fill("D-TEST-1");
+  await form.getByLabel("Licence ends").fill(`${year + 1}-12-31`);
+  await form.getByLabel("Test SUV").check();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(office.getByText("Drives: Test SUV")).toBeVisible();
+  await sound(office);
+
+  for (const [email, job] of [["chauffeur@example.com", "Chauffeur: Test Chauffeur"], ["partner@example.com", "Partner: Test Partner"]] as const) {
+    await office.goto("/staff/people");
+    await office.getByLabel("Their email").fill(email);
+    await office.getByLabel("What they do").selectOption({ label: job });
+    await office.getByRole("button", { name: "Send the invitation" }).click();
+    await expect(office.getByText("Saved.")).toBeVisible();
+  }
+  await sound(office);
+
+  const driver = await accept(browser, "chauffeur@example.com");
+  await expect(driver.getByRole("heading", { level: 1 })).toHaveText("No journeys yet");
+  const partner = await accept(browser, "partner@example.com");
+  await expect(partner.getByRole("heading", { level: 1 })).toHaveText("Test Partner");
+  for (const path of ["/staff", "/staff/people", "/staff/vehicles", "/driver"]) { await partner.goto(path); await expect(partner).toHaveURL(/\/partner$/); }
+  await driver.goto("/staff/history");
+  await expect(driver).toHaveURL(/\/driver$/);
+
+  // A paid booking gets a chauffeur.
+  const c = await send(browser, "six@example.com", "06", "Please bring water");
+  await office.goto(`/staff/bookings/${c.id}`);
+  await offer(office, c.id);
+  await expect(office.getByText("Waiting for payment").first()).toBeVisible();
+  await c.page.reload();
+  await c.page.getByRole("button", { name: /Pay deposit/ }).click();
+  await c.page.getByRole("link", { name: "Pay" }).click();
+  await expect(c.page.getByRole("heading", { level: 1 })).toHaveText("You are booked");
+  await office.reload();
+  await office.locator("#driver").selectOption({ label: "Test Chauffeur" });
+  await office.getByRole("button", { name: "Assign and tell everyone" }).click();
+  await expect(office.getByText("Chauffeur assigned").first()).toBeVisible();
+  await sound(office);
+  await expect.poll(async () => (await emailsTo("chauffeur@example.com")).some((e) => e.subject.includes(c.reference))).toBe(true);
+  await c.page.reload();
+  await expect(c.page.getByText("TE57 CAR")).toBeVisible();
+  await expect(c.page.getByText("Test Chauffeur will be your chauffeur")).toBeVisible();
+
+  await driver.reload();
+  await expect(driver.getByText("Please bring water").first()).toBeVisible();
+  await expect(driver.getByText("£")).toHaveCount(0);
+  await expect(driver.getByText("six@example.com")).toHaveCount(0);
+  await sound(driver);
+  await driver.getByRole("button", { name: "Start journey" }).click();
+  await expect(driver.getByText("too early")).toBeVisible();
+  await sql(`update public.bookings set pickup_at = now() + interval '1 hour' where id = '${c.id}'`);
+  await driver.getByRole("button", { name: "Start journey" }).click();
+  await expect(driver.getByText("On the road now")).toBeVisible();
+  await driver.getByRole("button", { name: "Finish journey" }).click();
+  await expect(driver.getByRole("heading", { level: 1 })).toHaveText("No journeys yet");
+
+  await partner.reload();
+  await expect(partner.getByText("£290").first()).toBeVisible(); // 72.5% of £400
+  await expect(partner.getByText(/Test Person|Test Street|six@example/)).toHaveCount(0);
+  await sound(partner);
+
+  await office.goto("/staff/history");
+  await expect(office.getByText(`assigned a chauffeur to ${c.reference}`)).toBeVisible();
+  await sound(office);
+
+  // Taking away access works at once, not when the sign-in runs out.
+  await office.goto("/staff/people");
+  await office.getByText("Take away access from partner@example.com").click();
+  await office.getByRole("button", { name: "Yes, take away access" }).click();
+  await expect(office.getByText("Saved.")).toBeVisible();
+  await partner.goto("/partner");
+  await expect(partner.getByText("not set up for staff")).toBeVisible();
+});
+
+test("the office cancels a paid booking and sends back part of the money", async ({ browser }) => {
+  const c = await send(browser, "seven@example.com", "07");
+  await offer(office, c.id);
+  await expect(office.getByText("Waiting for payment").first()).toBeVisible();
+  await c.page.reload();
+  await c.page.getByRole("button", { name: /Pay deposit/ }).click();
+  await c.page.getByRole("link", { name: "Pay" }).click();
+  await expect(c.page.getByRole("heading", { level: 1 })).toHaveText("You are booked");
+  await office.reload();
+  await office.getByText("Cancel this booking").click();
+  const form = office.getByRole("form", { name: "Cancel" });
+  await form.getByLabel("Message to the customer").fill("The road is closed.");
+  await form.getByLabel("I am sure").check();
+  await form.getByLabel("Send back").fill("500");
+  await form.getByRole("button", { name: "Cancel the booking" }).click();
+  await expect(form.getByText("more than the customer paid")).toBeVisible();
+  await form.getByLabel("Send back").fill("60.25");
+  await form.getByRole("button", { name: "Cancel the booking" }).click();
+  await expect(office.getByText("£60.25 being returned by Stripe")).toBeVisible();
+  await expect.poll(async () => (await state()).refunds.length).toBe(2);
+  expect((await state()).refunds[1]).toContain("amount=6025");
+  await c.page.reload();
+  await expect(c.page.getByRole("heading", { level: 1 })).toHaveText("This journey is cancelled");
+  await expect(c.page.getByText("£60.25 is being sent back")).toBeVisible();
+  await expect(c.page.getByText("The road is closed.")).toBeVisible();
+});
+
+test("a customer sees all their bookings from an emailed link that works once", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-real-ip": "customer" } })).newPage();
+  const ask = async (email: string) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Email me a link" }).click();
+    await expect(page.getByText("If we have bookings for that address")).toBeVisible();
+  };
+  await page.goto("/account");
+  await expect(page).toHaveURL(/login/);
+  await sound(page);
+  await ask("never-booked@example.com");
+  await ask("ONE@example.com");
+  const links = async () => (await state()).emails.filter((e) => e.subject === "See your bookings");
+  await expect.poll(async () => (await links()).length).toBe(1); // nothing went to the stranger
+  const link = /http\S+/.exec((await links())[0]!.text)![0];
+  await page.goto(link);
+  await page.getByRole("button", { name: "See my bookings" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your bookings");
+  await sound(page);
+  await expect(page.locator("li a[href^='/booking/']")).toHaveCount(1);
+  await page.locator("li a[href^='/booking/']").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are booked");
+
+  const [other] = await sql("select reference from public.bookings where email = 'two@example.com'");
+  await page.goto(`/booking/${other!.reference}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Open the link in your email");
+  const thief = await (await browser.newContext()).newPage();
+  await thief.goto(link);
+  await thief.getByRole("button", { name: "See my bookings" }).click();
+  await expect(thief.getByText("has been used or has ended")).toBeVisible();
 });
 
 test("the timer needs its key", async ({ request }) => {

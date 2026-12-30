@@ -7,7 +7,7 @@ import { checkCode, startTwoStep } from "./actions";
 import { StaffForm } from "./form";
 import { field } from "./styles";
 
-export function TwoStep({ factor }: { factor: string | null }) {
+export function TwoStep({ factor, next }: { factor: string | null; next: string }) {
   const [setup, setSetup] = useState<{ picture: string; secret: string; factor: string } | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, start] = useTransition();
@@ -36,6 +36,7 @@ export function TwoStep({ factor }: { factor: string | null }) {
       )}
       <StaffForm action={checkCode} label="Two-step code" submit="Continue" waiting="Checking">
         <input type="hidden" name="factor" value={id} />
+        <input type="hidden" name="next" value={next} />
         <FieldBox id="code" label="6-number code" className="sm:col-span-2">
           <input id="code" name="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={7} className={field} />
         </FieldBox>

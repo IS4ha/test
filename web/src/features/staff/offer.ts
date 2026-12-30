@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { londonToUtc } from "@/features/booking/schema";
+import { detailsSchema, londonToUtc } from "@/features/booking/schema";
 
 /** "1,250" or "1250.50" as pence. Worked out from the digits, so nothing is lost to rounding. */
 export function toPence(text: string): number | null {
@@ -40,13 +40,40 @@ export function readOffer(form: FormData, hasReturn: boolean) {
   return result.success ? { offer: result.data } : { problem: [...new Set(result.error.issues.map((i) => i.message))].join(". ") + "." };
 }
 
+const id = z.uuid().or(z.literal("")).transform((s) => s || null);
+const day = z.iso.date("Enter a real date").or(z.literal("")).transform((s) => s || null);
+const ticked = z.literal("on").optional().transform(Boolean);
+
 export const vehicleSchema = z.object({
-  id: z.uuid().or(z.literal("")).transform((s) => s || null),
+  id, partner_id: id,
   name: z.string().trim().min(2, "Enter a name").max(100),
   category: z.enum(["supercars", "luxury-suvs", "luxury-saloons"]),
   passengers: z.coerce.number().int().min(1).max(8),
   cases: z.coerce.number().int().min(0).max(12),
-  licence_number: z.string().trim().max(50),
+  registration: z.string().trim().toUpperCase().max(12, "Check the registration"),
+  licence_number: z.string().trim().max(50), licence_expires: day, insurance_expires: day,
   status: z.enum(["draft", "published", "retired"]),
-  is_demo: z.literal("on").optional().transform(Boolean),
+  is_demo: ticked,
+});
+
+export const driverSchema = z.object({
+  id, partner_id: id, name: detailsSchema.shape.name, email: detailsSchema.shape.email, phone: detailsSchema.shape.phone,
+  licence_number: z.string().trim().max(50), licence_expires: day, active: ticked, vehicles: z.array(z.uuid()),
+});
+
+export const partnerSchema = z.object({
+  id, name: detailsSchema.shape.name, active: ticked,
+  /** "75" or "72.5" percent, kept as hundredths of a percent. */
+  share: z.string().trim().regex(/^(100|\d{1,2}(\.\d{1,2})?)$/, "Enter the partner's share as a percentage, like 75").transform((s) => Math.round(Number(s) * 100)),
+});
+
+export const inviteSchema = z.object({
+  email: detailsSchema.shape.email,
+  job: z.string().transform((s, ctx) => {
+    const [role, link = null] = s.split(":");
+    if ((role === "driver" || role === "partner") && z.uuid().safeParse(link).success) return { role, link } as const;
+    if ((role === "dispatcher" || role === "admin") && !link) return { role, link } as const;
+    ctx.addIssue({ code: "custom", message: "Choose what they do" });
+    return z.NEVER;
+  }),
 });

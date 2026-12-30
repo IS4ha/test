@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/button";
-import { PageIntro } from "@/components/sections";
+import { redirect } from "next/navigation";
+import { askForLink } from "@/features/account/actions";
+import { LoginView } from "@/features/account/login-view";
+import { config } from "@/server/config";
+import { accountEmail } from "@/server/guest";
 
 export const metadata: Metadata = { title: "Log in" };
 
-export default function LoginPage() {
-  return (
-    <>
-      <PageIntro title="Customer accounts are on their way"><p>Soon you will be able to follow your requests, pay and see past journeys here. You will not need an account to make a request.</p></PageIntro>
-      <div className="wrap pb-32"><ButtonLink href="/reserve">Reserve a Vehicle</ButtonLink></div>
-    </>
-  );
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { problem } = await searchParams;
+  if (!config().open) return <LoginView />;
+  if (!problem && await accountEmail()) redirect("/account");
+  return <LoginView ask={askForLink} problem={problem === "link"} />;
 }

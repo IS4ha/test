@@ -31,6 +31,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const car = fleet.find((v) => v.slug === (b.vehicle_category ?? b.vehicle_choice));
   const canPay = b.can_pay && !view.waiting;
   const rows: [string, string][] = [["Reference", b.reference], ...journeyRows(b), ["Vehicle", b.vehicle_name ?? categoryName(b.vehicle_choice)]];
+  if (b.driver_name) rows.push(["Chauffeur", b.driver_name]);
+  if (b.registration) rows.push(["Registration", b.registration]);
   if (b.total_pence && b.deposit_pence) {
     rows.push(["Total", money(b.total_pence)], ["Deposit", money(b.deposit_pence)]);
   }
@@ -48,7 +50,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             </div>
             {query.problem === "pay" && canPay && <p role="alert" className="mt-4 max-w-lg font-medium text-error-light">We could not open the payment page and you have not been charged. Please try again in a few minutes.</p>}
             {query.problem === "cancel" && <p role="alert" className="mt-4 max-w-lg font-medium text-error-light">This can no longer be cancelled here. Please contact us.</p>}
-            {b.staff_message && <p className="mt-6 max-w-lg border-l-2 border-gold pl-4 whitespace-pre-line [overflow-wrap:anywhere]">{b.staff_message}</p>}
+            {(b.status === "cancelled" ? b.cancel_message : b.staff_message) && <p className="mt-6 max-w-lg border-l-2 border-gold pl-4 whitespace-pre-line [overflow-wrap:anywhere]">{b.status === "cancelled" ? b.cancel_message : b.staff_message}</p>}
             <Progress done={view.done} stopped={view.stopped} label="Progress" />
             {canPay && config().stripe && (
               <form action={payDeposit.bind(null, b.reference)} className="mt-10">

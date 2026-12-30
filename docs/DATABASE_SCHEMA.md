@@ -4,12 +4,16 @@ Status: the booking core is written and tested in `supabase/migrations`. The res
 
 ## Built so far
 
-`user_roles` (dispatcher and admin), `settings`, `vehicles`, `bookings`, `booking_events`, `vehicle_blocks`, `payments`, `outbox` and `rate_limits`. What differs from the full design, and why:
+`user_roles`, `partners`, `drivers`, `driver_vehicles`, `settings`, `vehicles`, `bookings`, `booking_events`, `vehicle_blocks`, `driver_blocks`, `payments`, `outbox`, `audit_log` and `rate_limits`. What differs from the full design, and why:
 
-- **No one can touch a table from outside.** Row Level Security is on with no policies, and neither visitors, signed-in people nor the website's own key have any rights on tables. The website calls a short list of database functions, and every staff function checks the person's role again. The role hook and per-role policies below come with customer, driver and partner sign-in.
-- **Stops, extras and the offer live on the booking** until there are price rules and drivers. Once an offer is made its price is not edited.
+- **No one can touch a table from outside.** Row Level Security is on with no policies, and neither visitors, signed-in people nor the website's own key have any rights on tables. The website calls a short list of database functions. Each one checks the person's role again and returns only what that role may see: a chauffeur never gets a price or email address, and a partner never gets anything about the customer. This replaces the role hook and per-role policies described below.
+- **Customers have no password.** They prove they own their email address with a link that works once. So there is no `profiles` table and no customer role.
+- **Stops, extras and the offer live on the booking** until there are price rules. Once an offer is made its price is not edited.
+- **The assignment is on the booking:** chauffeur, partner and the partner's share in pence, fixed when assigned.
+- **A partner has one share for all their cars.** Different shares per car, and past agreements, are not built. Changes are in `audit_log`.
 - **One payment row for each Stripe session** does the job of `stripe_events`: a repeated message finds the row and changes nothing. A refund is recorded on the same row.
-- **Not built:** `profiles`, partners, commission, drivers, documents, price rules, `audit_log`. Status changes and who made them are in `booking_events`.
+- **Licence and insurance are dates typed by an administrator.** Uploaded documents are not built.
+- **Not built:** price rules, discounts, documents, corporate accounts.
 
 ## Conventions
 

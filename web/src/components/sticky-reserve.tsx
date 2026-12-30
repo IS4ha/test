@@ -19,7 +19,7 @@ export function StickyReserve() {
     return () => window.removeEventListener("scroll", update);
   }, [path]);
 
-  if (["/reserve", "/booking", "/staff"].some((p) => path.startsWith(p))) return null;
+  if (["/reserve", "/booking", "/staff", "/driver", "/partner", "/account"].some((p) => path.startsWith(p))) return null;
   return (
     <div inert={!show} className={`fixed inset-x-0 bottom-0 z-30 border-t border-graphite bg-obsidian/95 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-300 ease-arrive lg:hidden ${show ? "" : "translate-y-full"}`}>
       <Link href="/reserve" className={buttonClass("main", "w-full !min-h-13")}>Reserve a Vehicle</Link>

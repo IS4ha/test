@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { config } from "@/server/config";
-import { runJobs } from "@/server/emails";
+import { runJobs } from "@/server/jobs";
 
 /** Called on a timer by the hosting service, which sends CRON_SECRET. */
 export async function GET(request: Request) {

@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { runJobs } from "@/server/emails";
+import { runJobs } from "@/server/jobs";
 import { receiveStripeEvent } from "@/server/payments";
 
 /** Called by Stripe. The signature is the proof of who is calling. */

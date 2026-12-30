@@ -2,7 +2,7 @@
 
 Progress on 30 December 2026: the visual website (phase 3) and the booking screens (phase 4) are built in `web/` as a preview. Still needed for phase 3: real company details, licensed photographs, confirmed service wording and speed checks on a hosted site. Still needed for phase 4: address suggestions, which need a Google Maps account.
 
-The core of phases 5 and 6 is built and tested on a development computer, but not connected to any account: request, staff offer, test payment, refund of late payments and emails. Still needed there: assigning chauffeurs, staff cancelling or changing a paid booking, blocking out a car for servicing, price rules, and customer accounts. To switch it on for testing, see [SETUP.md](SETUP.md).
+Phases 5 to 7 are built and tested on a development computer, but not connected to any account: request, staff offer, test payment, refunds, emails, chauffeurs, time off, cancelling, partners, staff invitations, and the customer, chauffeur and partner areas. Still needed: price rules, reports, uploaded licence documents, corporate accounts, a refund rule once the owner sets the cancellation terms, and phase 8 testing. To switch it on for testing, see [SETUP.md](SETUP.md).
 
 Each phase ends with a working project, passing tests, a pull request and a plain-language summary. The next begins after the owner approves.
 

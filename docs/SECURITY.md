@@ -1,10 +1,10 @@
 # Security, privacy and UK requirements
 
-Status: built and tested for bookings are staff two-step sign-in, permission checks, private links, limits on requests and sign-in, and signed payment messages. Files, the audit log and a content security policy are still to come. Nothing here is a claim of legal compliance.
+Status: built and tested for bookings are staff two-step sign-in, permission checks, private links, limits on requests and sign-in, and signed payment messages. Uploaded files and a content security policy are still to come. Nothing here is a claim of legal compliance.
 
 ## Controls
 
-- **Sign-in:** Supabase Auth with secure cookies. Two-step sign-in is required for administrators and dispatchers.
+- **Sign-in:** Supabase Auth with secure cookies. Two-step sign-in is required for everyone who works here, chauffeurs and partners included. Customers use an emailed link that works once and lasts 20 minutes, then stay signed in for 30 days on that device.
 - **Permission:** checked in the data layer and again by Row Level Security. Tested for every role.
 - **Input:** validated on the server. Prices, roles and statuses from the browser are ignored.
 - **Keys:** the website's server uses the Supabase secret key only to call the database functions listed at the end of the migration. It has no rights on tables, so a leaked key could not read them directly. It could still call those functions and manage sign-in accounts, so replace it at once if it leaks. The browser gets no Supabase key at all.

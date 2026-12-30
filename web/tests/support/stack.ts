@@ -57,7 +57,7 @@ for (const [role, person] of Object.entries(staff)) {
   });
   if (!res.ok) throw new Error(await res.text());
   const { id } = await res.json() as { id: string };
-  if (role !== "nobody") await sql`insert into public.user_roles (user_id, role) values (${id}, ${role}::public.staff_role)`;
+  if (role !== "nobody") await sql`insert into public.user_roles (user_id, role) values (${id}, ${role}::public.app_role)`;
 }
 
 /* ---------- Supabase's front door, Stripe and Resend ---------- */
@@ -104,7 +104,7 @@ createServer(async (req, res) => {
   }
   if (at.pathname === "/v1/refunds") {
     const intent = new URLSearchParams(body.toString()).get("payment_intent")!;
-    refunds.push(intent);
+    refunds.push(body.toString());
     // Card refunds can wait at Stripe. The tests decide how each one ends.
     return json({ id: `re_${intent}`, object: "refund", status: "pending" });
   }

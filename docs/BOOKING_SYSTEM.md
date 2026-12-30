@@ -1,6 +1,6 @@
 # Booking system
 
-Status: requests, staff offers, test payments, refunds of late payments and emails are built and tested on a development computer. They switch on only when the services in [SETUP.md](SETUP.md) are connected. Instant booking, price rules, chauffeurs, customer accounts and cancelling after payment are still proposed.
+Status: requests, staff offers, test payments, refunds, emails, chauffeurs and staff cancellation are built and tested on a development computer. They switch on only when the services in [SETUP.md](SETUP.md) are connected. Instant booking and price rules are still proposed. When staff cancel a paid booking they type the refund themselves, because there are no cancellation terms yet.
 
 `expired` may still move to `confirmed` in one case: the customer paid in time or late, Stripe's message arrived after the clean-up, and the car is still free. If the car has gone, the payment is returned automatically.
 

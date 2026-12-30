@@ -24,6 +24,21 @@ export function readToken(token: string, secret: string, now = new Date()): stri
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 }
 
+/** A signed note to ourselves, such as "this browser owns this email address". `purpose` stops one being used as another. */
+export function seal(purpose: string, value: string, until: Date, secret: string): string {
+  const body = `${Buffer.from(value).toString("base64url")}.${Math.floor(until.getTime() / 1000).toString(36)}`;
+  return `${body}.${createHmac("sha256", secret).update(`${purpose}:${body}`).digest("base64url")}`;
+}
+
+export function unseal(purpose: string, sealed: string, secret: string, now = new Date()): string | null {
+  const [value, until, signature, ...more] = sealed.split(".");
+  if (!value || !until || !signature || more.length) return null;
+  const given = Buffer.from(signature, "base64url");
+  const right = createHmac("sha256", secret).update(`${purpose}:${value}.${until}`).digest();
+  if (given.length !== right.length || !timingSafeEqual(given, right) || parseInt(until, 36) * 1000 <= now.getTime()) return null;
+  return Buffer.from(value, "base64url").toString();
+}
+
 /** Keeps addresses out of the database while still counting how often one is used. */
 export const fingerprint = (value: string, secret: string) =>
-  createHmac("sha256", secret).update(`limit:${value.toLowerCase()}`).digest("base64url").slice(0, 32);
+  createHmac("sha256", secret).update(`limit:${value}`).digest("base64url").slice(0, 32);

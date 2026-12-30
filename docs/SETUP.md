@@ -26,9 +26,9 @@ Sources: [Supabase](https://supabase.com/pricing), [Vercel](https://vercel.com/p
    insert into public.user_roles (user_id, role) select id, 'admin' from auth.users where email = 'you@your-domain';
    ```
 3. **Vercel.** Import the GitHub repository and set the root folder to `web`. Add the settings listed in `web/.env.example`.
-4. **Stripe, in test mode.** Add a webhook to `https://your-site/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `refund.updated` and `refund.failed`. The website refuses real payment keys while it is marked as a preview.
+4. **Stripe, in test mode.** Add a webhook to `https://your-site/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `refund.created`, `refund.updated` and `refund.failed`. The website refuses real payment keys while it is marked as a preview.
 5. **Resend.** Add your web domain and the records it shows you, so emails arrive.
-6. **Switch on.** Set `BOOKINGS_OPEN` to `true` and deploy again. Go to `/staff`, set up two-step sign-in, add a car, publish it and untick "Example only".
+6. **Switch on.** Set `BOOKINGS_OPEN` to `true` and deploy again. Go to `/staff`, set up two-step sign-in, add a car with its licence and insurance dates, publish it and untick "Example only". Add a chauffeur and tick the cars they drive. Invite other people under People.
 7. **Try it** with a made-up customer and [Stripe's test card](https://docs.stripe.com/testing).
 
 ## Before real customers

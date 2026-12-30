@@ -26,11 +26,14 @@ export function liveView(b: CustomerBooking, backFromStripe: boolean): View {
         ? { title: "Your payment came too late", done: 2, stopped: true, text: "The car was released before your payment arrived, and it has since gone. This journey is not booked. All of your payment is being sent back to your card." }
         : { title: "The car is no longer held", done: 2, stopped: true, text: "The payment did not arrive in time, so the car was released." };
     case "cancelled":
-      return { title: "This request is cancelled", done: 1, stopped: true, text: b.payment_returned ? returned : "Nothing is booked." };
+      return { title: b.cancel_message || b.refund_pence ? "This journey is cancelled" : "This request is cancelled", done: 1, stopped: true,
+        text: ["No car will come.", b.refund_pence > 0 && `${money(b.refund_pence)} is being sent back to your card. Banks can take several days to show it.`].filter(Boolean).join(" ") };
+    case "in_progress":
+      return { title: "Your journey has started", done: 4, stopped: false, text: `${b.driver_name} is your chauffeur.` };
     case "completed":
       return { title: "Thank you for travelling with us", done: 4, stopped: false, text: "This journey is complete." };
     default:
-      return { title: "You are booked", done: 4, stopped: false, text: `Your payment of ${money(b.deposit_pence!)} has arrived and the car is yours. We will send your chauffeur's name before the journey.`,
+      return { title: "You are booked", done: 4, stopped: false, text: `Your payment of ${money(b.deposit_pence!)} has arrived and the car is yours. ${b.driver_name ? `${b.driver_name} will be your chauffeur.` : "We will send your chauffeur's name before the journey."}`,
         note: [b.payment_returned && `You are booked once. ${returned.replace("A payment", "A second payment")}`, rest > 0 && `The rest, ${money(rest)}, is paid separately.`, "To change something, reply to your confirmation email."].filter(Boolean).join(" ") };
   }
 }

@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { config } from "./config";
-import { db } from "./db";
+import { db, type Role } from "./db";
 
 /** Supabase sign-in for staff. A new client for every request, as Supabase asks. */
 export async function authClient() {
@@ -32,11 +32,13 @@ export const signedIn = cache(async () => {
   return data ? { id: data.claims.sub, twoStep: data.claims.aal === "aal2" } : null;
 });
 
+export const homeOf = (role: Role) => (role === "driver" ? "/driver" : role === "partner" ? "/partner" : "/staff");
+
 /**
- * The gate for every staff page and action: signed in, second code given, and
+ * The gate for every work page and action: signed in, second code given, and
  * a role in the database. The database checks the role again on each call.
  */
-export const requireStaff = cache(async () => {
+export const requireWorker = cache(async () => {
   const user = await signedIn();
   if (!user) redirect("/staff/sign-in");
   if (!user.twoStep) redirect("/staff/verify");
@@ -44,3 +46,13 @@ export const requireStaff = cache(async () => {
   if (!role) redirect("/staff/sign-in?problem=role");
   return { id: user.id, role };
 });
+
+async function only(allowed: readonly Role[]) {
+  const user = await requireWorker();
+  if (!allowed.includes(user.role)) redirect(homeOf(user.role));
+  return user;
+}
+export const requireStaff = () => only(["dispatcher", "admin"]);
+export const requireAdmin = () => only(["admin"]);
+export const requireDriver = () => only(["driver"]);
+export const requirePartner = () => only(["partner"]);

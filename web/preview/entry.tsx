@@ -4,7 +4,7 @@ import About from "@/app/about/page";
 import Contact from "@/app/contact/page";
 import Experiences from "@/app/experiences/page";
 import Fleet from "@/app/fleet/page";
-import Login from "@/app/login/page";
+import { LoginView } from "@/features/account/login-view";
 import NotFound from "@/app/not-found";
 import Home from "@/app/page";
 import { PrivacyView } from "@/components/privacy-view";
@@ -23,7 +23,7 @@ import { usePathname } from "./shims/navigation";
 const ReservePage = () => <div className="wrap pt-28 pb-24 md:pt-36 md:pb-32"><Reserve /></div>;
 const routes: Record<string, ComponentType> = {
   "/": Home, "/fleet": Fleet, "/experiences": Experiences, "/about": About, "/contact": Contact,
-  "/reserve": ReservePage, "/reserve/example": Example, "/login": Login, "/privacy": () => <PrivacyView open={false} />, "/terms": Terms,
+  "/reserve": ReservePage, "/reserve/example": Example, "/login": () => <LoginView />, "/privacy": () => <PrivacyView open={false} />, "/terms": Terms,
 };
 for (const v of fleet) routes[`/fleet/${v.slug}`] = () => <VehicleView vehicle={v} />;
 for (const e of experiences) routes[`/experiences/${e.slug}`] = () => <ExperienceView experience={e} />;
