@@ -36,7 +36,7 @@ Company name and number, address, phone and email, operating area, operator lice
 | Tool | Result |
 | --- | --- |
 | GitHub `is4ha/test` | Works. Public. No `main` branch yet |
-| Figma | Connected, full seat. File "SuperTaxi design" created. No earlier SuperTaxi designs were supplied |
+| Figma | Connected, full seat. File "SuperTaxi design" holds the proposed screens. No earlier SuperTaxi designs were supplied |
 | Context7 | Works. Used for Next.js, Supabase and Stripe |
 | 21st.dev | Search works. The free plan allows 2 component copies a day |
 | UI/UX Pro Max | Works. Its type suggestion (Bodoni Moda) was used; its palette was not, because the brief sets one |

@@ -1,10 +1,10 @@
 # Design system
 
-Status: proposed.
+Status: proposed. The owner has also asked for homepage ideas from ChatGPT and Codex, so the direction stays open until both have been compared.
 
 - Editable canvas: https://claude.ai/artifact/2PyVxhpoRnRvAS5s5pHXLb (private to the owner)
 - Screenshots: [desktop homepage](design/homepage-desktop.png), [iPhone homepage](design/homepage-iphone.png), [menu](design/menu-iphone.png), [booking step 1](design/booking-1-iphone.png), [booking step 2](design/booking-2-iphone.png), [design system](design/design-system.png)
-- Figma: https://www.figma.com/design/dnHfEgIl37ukOLNJCAvE2W (created, awaiting the screens)
+- Figma: https://www.figma.com/design/dnHfEgIl37ukOLNJCAvE2W (all six screens, as editable layers)
 
 ## Colour
 
