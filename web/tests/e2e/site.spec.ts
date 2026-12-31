@@ -211,33 +211,6 @@ test("reduced motion shows the opening scene at once", async ({ browser }) => {
   for (const el of await page.locator(".hero .enter, .word > span").all()) await expect(el).toHaveCSS("animation-name", "none");
 });
 
-test("moving pictures play in view, stop with one button, and remember it", async ({ page }) => {
-  await page.goto("/");
-  const film = page.locator("#story").locator("xpath=ancestor::section").locator("video");
-  await page.locator("#story").scrollIntoViewIfNeeded();
-  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => !v.paused && v.muted)).toBe(true);
-  await page.getByRole("button", { name: "Pause moving pictures" }).nth(1).click();
-  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Play moving pictures" }).first()).toBeVisible();
-  await page.locator("#story").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(500);
-  await expect(page.locator("video")).toHaveCount(0);
-});
-
-test("films are not downloaded with reduced motion, and one press plays them", async ({ browser }) => {
-  const page = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
-  const films: string[] = [];
-  page.on("request", (r) => { if (r.url().includes(".mp4")) films.push(r.url()); });
-  await page.goto("/");
-  await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } });
-  expect(films).toEqual([]);
-  await expect(page.locator(".journey-line").last()).toHaveCSS("opacity", "1");
-  await page.locator("#story").scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "Play moving pictures" }).nth(1).click();
-  await expect.poll(() => films.length).toBeGreaterThan(0);
-});
-
 test("example vehicles are labelled and search engines are kept away", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Example vehicle", { exact: true })).toHaveCount(3);

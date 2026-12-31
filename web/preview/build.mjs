@@ -1,10 +1,10 @@
-// Packs the real pages into one private file, with the films beside it, for the owner to open without hosting.
+// Packs the real pages into one private file the owner can open without hosting.
 // Same components, words and styles as the website; only links and pictures are adapted.
 // With --hosted it writes separate files to docs/ instead, which GitHub Pages shows to everyone.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,7 +26,7 @@ const put = (name, data) => {
 const { outputFiles } = await build({
   entryPoints: [path.join(here, "entry.tsx")],
   bundle: true, write: false, minify: true, format: "iife", target: "es2022", jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_FILMS": hosted ? '"preview-site/films"' : '"films"' },
+  define: { "process.env.NODE_ENV": '"production"' },
   loader: { ".webp": hosted ? "file" : "dataurl" },
   outdir: files, publicPath: "preview-site", assetNames: "[name]-[hash]",
   alias: {
@@ -64,6 +64,5 @@ writeFileSync(path.join(hosted ? pub : dist, "index.html"), `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 ${style}</head><body><div id="root"></div>${code}<noscript>This preview needs JavaScript.</noscript></body></html>`);
-cpSync(path.join(root, "public/films"), path.join(hosted ? files : dist, "films"), { recursive: true });
 if (hosted) writeFileSync(path.join(pub, ".nojekyll"), "");
 console.log(hosted ? "docs/index.html written" : "preview/dist/index.html written");
