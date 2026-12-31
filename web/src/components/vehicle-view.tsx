@@ -11,7 +11,7 @@ export function VehicleView({ vehicle: v }: { vehicle: Vehicle }) {
   return (
     <>
       <div className="relative mx-auto max-w-[1760px] pt-16 lg:pt-20">
-        <div className="relative overflow-hidden">
+        <div className="sheen sheen-once relative overflow-hidden">
           <Image src={v.image} alt={v.alt} preload sizes="100vw" className="settle aspect-[16/9] w-full object-cover object-[50%_72%] lg:aspect-[21/9]" />
           {v.isDemo && <ExampleTag />}
         </div>

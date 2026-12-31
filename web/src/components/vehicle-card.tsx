@@ -10,7 +10,7 @@ export function ExampleTag({ children = "Example vehicle" }: { children?: string
 export function VehicleCard({ vehicle: v }: { vehicle: Vehicle }) {
   return (
     <article className="on-ivory group relative flex h-full flex-col bg-ivory text-obsidian">
-      <div className="relative overflow-hidden">
+      <div className="sheen relative overflow-hidden">
         <Image src={v.image} alt={v.alt} sizes="(min-width: 1024px) 33vw, 86vw"
           className="aspect-[11/5] w-full object-cover object-[50%_70%] transition-transform duration-700 ease-arrive motion-safe:group-hover:scale-[1.03]" />
         {v.isDemo && <ExampleTag />}

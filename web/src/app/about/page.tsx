@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import road from "@/assets/road.webp";
 import { Reveal } from "@/components/reveal";
-import { ClosingCall, PageIntro, Promises, Story } from "@/components/sections";
+import { ClosingCall, PageIntro, PictureBand, Promises, Story } from "@/components/sections";
 import { site } from "@/config/site";
 
 export const metadata: Metadata = { title: "About Us", description: `${site.name} pairs exceptional vehicles with professional chauffeurs, starting in ${site.area}.` };
@@ -27,6 +28,7 @@ export default function AboutPage() {
           </ol>
         </div>
       </section>
+      <PictureBand still={road} alt="A dark SUV on a mountain road beside a lake, first light on the ridge" />
       <Promises />
       <ClosingCall />
     </>

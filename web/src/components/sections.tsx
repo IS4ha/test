@@ -1,12 +1,18 @@
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import chauffeur from "@/assets/chauffeur.webp";
+import coast from "@/assets/coast.webp";
+import headlight from "@/assets/headlight.webp";
 import interior from "@/assets/interior.webp";
+import journey from "@/assets/journey.webp";
+import leather from "@/assets/leather.webp";
+import umbrella from "@/assets/umbrella.webp";
+import wheel from "@/assets/wheel.webp";
 import { site } from "@/config/site";
-import road from "@/assets/road.webp";
 import { experiences } from "@/content/experiences";
 import { fleet } from "@/content/fleet";
 import { ButtonLink, TextLink } from "./button";
+import { Film, FilmButton } from "./film";
 import { Icon } from "./icons";
 import { Reveal } from "./reveal";
 import { VehicleCard } from "./vehicle-card";
@@ -16,9 +22,9 @@ export function Story({ link = true }: { link?: boolean }) {
   return (
     <section className="relative bg-black" aria-labelledby="story">
       <div className="overflow-hidden lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58%]">
-        <Reveal settle className="h-full"><Image src={chauffeur} alt="A chauffeur in a dark suit holds open the rear door of a black saloon on a wet evening, warm light inside"
-          sizes="(min-width: 1024px) 58vw, 100vw" className="aspect-square h-full w-full object-cover object-[60%_20%] sm:aspect-[4/3] lg:aspect-auto" /></Reveal>
-        <div className="absolute inset-0 hidden bg-linear-to-r from-black via-black/40 via-25% to-transparent to-55% lg:block" />
+        <Reveal settle className="h-full"><Film name="welcome" still={chauffeur} alt="A chauffeur in a dark suit holds open the rear door of a black saloon on a wet evening, warm light inside"
+          sizes="(min-width: 1024px) 58vw, 100vw" className="aspect-square sm:aspect-[4/3] lg:aspect-auto lg:h-full" fit="object-[60%_20%]" button={null} /></Reveal>
+        <div className="pointer-events-none absolute inset-0 hidden bg-linear-to-r from-black via-black/40 via-25% to-transparent to-55% lg:block" />
       </div>
       <div className="wrap section relative lg:flex lg:min-h-[46rem] lg:items-center">
         <Reveal className="max-w-md">
@@ -32,6 +38,7 @@ export function Story({ link = true }: { link?: boolean }) {
           {link && <div className="mt-8"><TextLink href="/about">About {site.name}</TextLink></div>}
         </Reveal>
       </div>
+      <FilmButton className="absolute top-[calc(100vw-3.75rem)] right-4 sm:top-[calc(75vw-3.75rem)] lg:top-auto lg:right-10 lg:bottom-10" />
     </section>
   );
 }
@@ -91,18 +98,76 @@ export function ExperienceGallery() {
 export function WalesSection() {
   return (
     <section className="relative isolate overflow-hidden bg-obsidian" aria-labelledby="wales-title">
-      <Image src={road} alt="A dark SUV on a mountain road beside a lake, first light on the ridge" sizes="(min-width: 768px) 100vw, 180vw"
-        className="drift absolute inset-0 -z-10 h-full w-full object-cover object-[86%_50%] md:object-[50%_60%]" />
-      <div className="absolute inset-0 -z-10 bg-linear-to-b from-obsidian/90 via-obsidian/45 via-40% to-transparent md:bg-linear-to-r md:from-obsidian/85 md:via-obsidian/20 md:to-transparent" />
-      <div className="wrap flex min-h-[44rem] items-start pt-20 pb-24 md:min-h-[min(100svh,56rem)] md:items-center">
-        <Reveal className="max-w-lg">
+      <Film name="coast" still={coast} alt="A car with its lights on follows a winding coast road above a dark sea" sizes="(min-width: 768px) 100vw, 180vw"
+        className="!absolute inset-0 -z-10" fit="object-[31%_50%] md:object-[50%_55%]" button={null} />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-obsidian/90 via-obsidian/45 via-40% to-transparent md:bg-linear-to-l md:from-obsidian/80 md:via-obsidian/30 md:to-transparent" />
+      <div className="wrap flex min-h-[46rem] items-start pt-20 pb-24 md:min-h-[min(100svh,56rem)] md:items-center md:justify-end">
+        <Reveal className="max-w-md">
           <h2 id="wales-title" className="title">It begins in Wales<span className="text-gold">.</span></h2>
           <p className="mt-6 text-lg text-ivory">Slate, sea and mountain roads. Some journeys are worth taking slowly, from a quiet seat with nothing to do but look.</p>
           <div className="mt-6"><TextLink href="/experiences/long-journeys">Long journeys</TextLink></div>
         </Reveal>
       </div>
+      <FilmButton className="absolute right-5 bottom-5 md:right-10 md:bottom-10" />
     </section>
   );
+}
+
+/** A film that opens to the full screen as you scroll, one line at a time. Without scroll timelines it is simply full width. */
+export function JourneyFilm() {
+  return (
+    <section className="journey relative bg-obsidian" aria-labelledby="journey-title">
+      <div className="journey-stage relative flex h-svh min-h-[34rem] items-end overflow-hidden">
+        <div className="journey-frame absolute inset-0 overflow-hidden">
+          <Film name="journey" still={journey} alt="The view over a black bonnet through a tunnel of warm lights" sizes="(min-width: 768px) 100vw, 180vw" className="h-full" button="right-5 top-32 md:right-10 lg:top-auto lg:bottom-10" />
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-obsidian/90 via-obsidian/25 to-obsidian/10" />
+        </div>
+        <h2 id="journey-title" className="wrap pointer-events-none relative pb-24 text-[clamp(2.5rem,7vw,6.5rem)] leading-[1.04] tracking-tight lg:pb-20">
+          <span className="journey-line block">The door closes.</span>{" "}
+          <span className="journey-line block">The noise stops.</span>{" "}
+          <span className="journey-line block">The journey begins<span className="text-gold">.</span></span>
+        </h2>
+      </div>
+    </section>
+  );
+}
+
+const tile = "relative overflow-hidden";
+const caption = "mt-3 text-mist";
+
+/** Four close-ups at different speeds. */
+export function DetailsSection() {
+  return (
+    <section className="section overflow-hidden" aria-labelledby="details-title">
+      <div className="wrap grid grid-cols-2 gap-x-3 gap-y-8 md:gap-x-6 md:gap-y-12 lg:grid-cols-12 lg:gap-x-8">
+        <Reveal className="col-span-2 mb-2 lg:col-span-5 lg:self-end lg:pb-10">
+          <h2 id="details-title" className="title">It is all in the details<span className="text-gold">.</span></h2>
+          <p className="mt-6 max-w-md text-lg text-mist">You notice the first one from across the road, and the last one long after you are home.</p>
+        </Reveal>
+        <Reveal as="figure" className="col-span-2 lg:col-span-7">
+          <div className={`${tile} aspect-[3/2]`}><Image src={leather} alt="Cream leather stitched in long panels beside dark wood and a thin line of warm light" sizes="(min-width: 1024px) 55vw, 100vw" className="drift h-full w-full object-cover" /></div>
+          <figcaption className={caption}>A seat you sink into</figcaption>
+        </Reveal>
+        <Reveal as="figure" className="float-slow lg:col-span-5">
+          <div className={`${tile} aspect-[2/3]`}><Image src={headlight} alt="Rain on black paint around a narrow, bright headlight" sizes="(min-width: 1024px) 38vw, 48vw" className="drift h-full w-full object-cover" /></div>
+          <figcaption className={caption}>Light before it arrives</figcaption>
+        </Reveal>
+        <Reveal as="figure" order={1} className="float-fast mt-10 lg:col-span-4 lg:mt-32">
+          <Film name="umbrella" still={umbrella} alt="An open umbrella beside the open door of a black car on a rainy night" sizes="(min-width: 1024px) 30vw, 48vw" className="aspect-[2/3]" button="right-2 bottom-2" />
+          <figcaption className={caption}>Rain or shine</figcaption>
+        </Reveal>
+        <Reveal as="figure" order={2} className="float-slow col-span-2 lg:col-span-3 lg:mt-64">
+          <Film name="wheel" still={wheel} alt="A dark alloy wheel turning as light passes across it" sizes="(min-width: 1024px) 60vw, 100vw" className="aspect-video lg:aspect-[3/4]" fit="object-[42%_50%]" />
+          <figcaption className={caption}>Power, kept quiet</figcaption>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/** One wide picture between two parts of a page. */
+export function PictureBand({ still, alt }: { still: StaticImageData; alt: string }) {
+  return <div className="overflow-hidden"><Image src={still} alt={alt} sizes="(min-width: 768px) 100vw, 160vw" className="drift h-[26rem] w-full object-cover md:h-[min(80svh,44rem)]" /></div>;
 }
 
 export function ExperienceList() {
@@ -157,13 +222,14 @@ export function Promises() {
 export function ClosingCall({ title = "Where shall we take you?" }: { title?: string }) {
   return (
     <section className="relative isolate overflow-hidden bg-obsidian" aria-labelledby="closing-title">
-      <Image src={interior} alt="" sizes="(min-width: 768px) 100vw, 180vw" className="drift absolute inset-0 -z-10 h-full w-full object-cover object-[70%_50%]" />
-      <div className="absolute inset-0 -z-10 bg-linear-to-t from-obsidian via-obsidian/60 to-obsidian/20 md:bg-linear-to-r md:from-obsidian/95 md:via-obsidian/55 md:to-transparent" />
+      <Film name="cabin" still={interior} alt="" sizes="(min-width: 768px) 100vw, 180vw" className="!absolute inset-0 -z-10" fit="object-[70%_50%]" button={null} />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-t from-obsidian via-obsidian/60 to-obsidian/20 md:bg-linear-to-r md:from-obsidian/95 md:via-obsidian/55 md:to-transparent" />
       <Reveal className="wrap flex min-h-[36rem] flex-col items-start justify-end py-16 md:min-h-[40rem] md:justify-center md:py-24">
         <h2 id="closing-title" className="title max-w-xl">{title}</h2>
         <p className="mt-4 max-w-md text-lg text-ivory">Send a request. We confirm the car and the price before you pay.</p>
         <ButtonLink href="/reserve" className="mt-8 w-full sm:w-auto">RESERVE YOUR EXPERIENCE</ButtonLink>
       </Reveal>
+      <FilmButton className="absolute top-5 right-5 md:top-auto md:right-10 md:bottom-10" />
     </section>
   );
 }

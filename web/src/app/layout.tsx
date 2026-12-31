@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { PageFade } from "@/components/page-fade";
+import { SmoothWheel } from "@/components/smooth-wheel";
 import { StickyReserve } from "@/components/sticky-reserve";
 import { site } from "@/config/site";
 import "./globals.css";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <main id="main" tabIndex={-1} className="outline-none"><PageFade>{children}</PageFade></main>
         <Footer />
         <StickyReserve />
+        <SmoothWheel />
       </body>
     </html>
   );

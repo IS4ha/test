@@ -10,7 +10,7 @@ const ease = [0.16, 1, 0.3, 1] as const;
  * In a list, give each item its `order` so they follow one another. `settle` is for pictures: they ease back into place.
  */
 export function Reveal({ children, className, as = "div", order = 0, settle = false }: {
-  children: ReactNode; className?: string; as?: "div" | "li" | "dl"; order?: number; settle?: boolean;
+  children: ReactNode; className?: string; as?: "div" | "li" | "dl" | "figure"; order?: number; settle?: boolean;
 }) {
   const Tag = m[as];
   return (

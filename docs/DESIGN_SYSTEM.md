@@ -24,6 +24,13 @@ The owner asked for it to be improved. What changed:
 - **Depth while scrolling**: the headline sinks behind the car, and large pictures drift slightly.
 - **Experience pages** open with their own large picture.
 
+## Third version, 31 December
+
+The owner asked for more animation, a smoother feel, and more videos and pictures. Added: six short films, a full-screen film section, a section of close-ups, a coast road for Wales, and mist around the opening car.
+
+- The four new pictures (headlight, leather, umbrella, coast) were made in Figma. Like all the others they are computer-made examples, to be replaced with licensed photographs before launch.
+- `web/film/stills.py` makes the sea, rain and passing-light films from the still pictures. `web/film/drive.py` renders the tunnel and the wheel in Blender, and `web/film/join.sh` turns those frames into films. No stock footage is used.
+
 Screenshots of the working site: [homepage on a computer](design/homepage-desktop.png), [homepage on a phone](design/homepage-iphone.png), [weddings](design/weddings-desktop.png), [booking on a phone](design/booking-iphone.png), [booking on a computer](design/booking-desktop.png). [Figma](https://www.figma.com/design/dnHfEgIl37ukOLNJCAvE2W) has the current screens on the page "Website (current)" and the pictures on "Example pictures". The site leads; Figma is a copy of it.
 
 ## Colour
@@ -57,7 +64,7 @@ Button (main, second, text), field, journey-type tabs, booking panel, vehicle ca
 
 ## Homepage
 
-Order: opening scene with booking bar, chauffeur and brand story, fleet, experiences on ivory, Wales, what to expect, closing request, footer.
+Order: opening scene with booking bar, chauffeur and brand story, tunnel film, fleet, details, experiences on ivory, Wales, what to expect, closing request, footer.
 
 - **Computer:** booking bar inside the first screen at 1440 by 900.
 - **Tablet:** the same scene, booking bar in two or three columns.
@@ -81,6 +88,10 @@ Five steps: journey, vehicle, extras, details, review. Then the status screens i
 - Between pages: a 400 ms fade. The phone menu fades both ways, and its links follow one another.
 - Booking steps: onwards slides in from the right, back from the left, 450 ms. The gold progress line fills. New questions and explanations rise into place, and ticks draw in order.
 - Controls: 200 ms, and buttons give slightly when pressed. Lines under links and tabs draw from the left.
-- Nothing loops. Only position, size and transparency move, so phones stay smooth. The first page never waits for a script to appear.
-- With reduced motion on, everything is shown in place.
-- Hero video, when it exists: silent, under 3 MB on phones, with a still image first.
+- Films and mist loop quietly. Every one is in reach of a 44 px pause button, and one press stops them all and is remembered. A film loads only when it is nearly in view and stops when it leaves.
+- The tunnel film opens from a window to the full screen as you scroll, and its three lines arrive one at a time. The close-ups move at different speeds.
+- A pass of light crosses a car picture when you point at it, and once on phones as it scrolls by.
+- A mouse wheel glides (Lenis, loaded only for a mouse on the public pages). Phones and tablets keep their own scrolling.
+- Only position, size and transparency move, so phones stay smooth. The first page never waits for a script to appear.
+- With reduced motion or data saving on, everything is shown in place and no film is downloaded unless someone presses play.
+- Films are silent, under 2 MB each, with a still picture first.

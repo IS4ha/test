@@ -14,6 +14,7 @@ import { ExperienceView } from "@/components/experience-view";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { PageFade } from "@/components/page-fade";
+import { SmoothWheel } from "@/components/smooth-wheel";
 import { StickyReserve } from "@/components/sticky-reserve";
 import { VehicleView } from "@/components/vehicle-view";
 import { Reserve } from "@/features/booking/reserve";
@@ -40,6 +41,7 @@ function App() {
       <main id="main" tabIndex={-1} className="outline-none"><PageFade><Page /></PageFade></main>
       <Footer />
       <StickyReserve />
+      <SmoothWheel />
     </>
   );
 }
